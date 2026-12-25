@@ -48,3 +48,33 @@ class HomeIntegration(TestCase):
         label_top = self.home_dp('navigation_label_top')
         self.assertGreaterEqual(label_top, 28)
         self.assertGreaterEqual(64 - 2 * self.home_dp('navigation_padding') - label_top, 30)
+
+    def test_search_actions_have_accessible_targets_and_translations(self):
+        self.assertGreaterEqual(self.home_dp('search_target'), 48)
+        for locale in ('values', 'values-in'):
+            strings = ElementTree.parse(ROOT / 'res' / locale / 'strings.xml')
+            actions = [strings.findtext(f"string[@name='Vgram{key}']")
+                       for key in ('CloseSearch', 'ClearFilters', 'EndSelection')]
+            self.assertTrue(all(actions))
+            self.assertEqual(len(set(actions)), 3)
+
+    def test_stories_and_forum_use_measured_state(self):
+        host = (UI / 'DialogsActivity.java').read_text(encoding='utf8')
+        cell = (UI / 'Cells/DialogCell.java').read_text(encoding='utf8')
+        self.assertTrue('HomeLayout.storiesHeaderAlpha(' in host)
+        self.assertTrue('HomeLayout.forumPreviewTop(' in cell)
+
+    def test_home_search_keeps_opaque_surface_without_blur(self):
+        field = (UI / 'Components/FragmentSearchField.java').read_text(encoding='utf8')
+        fade = field.split('void setBlurredBackgroundVisibility(', 1)[1].split('bg.setAlpha', 1)[0]
+        self.assertIn('homeStyle', fade)
+
+    def test_forum_transition_draws_group_headings(self):
+        host = (UI / 'DialogsActivity.java').read_text(encoding='utf8')
+        transition = host.split('float scrollOffset = rightFragmentTransitionIsOpen', 1)[1].split('updateDialogsOnNextDraw = false', 1)[0]
+        self.assertEqual(transition.count('drawHomeHeading('), 2)
+
+    def test_unread_badge_exposes_localized_chat_count(self):
+        host = (UI / 'MainTabsActivity.java').read_text(encoding='utf8')
+        unread = host.split('void checkUnreadCount(', 1)[1].split('public boolean openContactsSelector', 1)[0]
+        self.assertIn('AccDescrUnreadCount', unread)

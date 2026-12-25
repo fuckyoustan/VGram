@@ -52,4 +52,20 @@ class HomeLayoutTest {
         assertEquals(0f, HomeLayout.expansion(-130, 48))
         assertEquals(0f, HomeLayout.expansion(0, 0))
     }
+
+    @Test fun storiesAndChatNeverShareTheTitleDuringReversal() {
+        assertEquals(1f, HomeLayout.storiesHeaderAlpha(0f, .3f, 0f))
+        assertEquals(.5f, HomeLayout.storiesHeaderAlpha(.15f, .3f, 0f))
+        assertEquals(0f, HomeLayout.storiesHeaderAlpha(.3f, .3f, 0f))
+        assertEquals(0f, HomeLayout.storiesHeaderAlpha(.4f, .3f, .2f))
+        assertEquals(0f, HomeLayout.storiesHeaderAlpha(.15f, .3f, .01f))
+        assertEquals(0f, HomeLayout.storiesHeaderAlpha(.4f, .3f, 0f))
+    }
+
+    @Test fun forumPreviewClearsMeasuredTopicWithAndWithoutTags() {
+        assertEquals(62, HomeLayout.forumPreviewTop(62, 39, 17, 4))
+        assertEquals(98, HomeLayout.forumPreviewTop(84, 61, 33, 4))
+        assertEquals(88, HomeLayout.forumPreviewTop(74, 51, 33, 4))
+        assertEquals(93, HomeLayout.forumPreviewTop(80, 56, 33, 4))
+    }
 }
