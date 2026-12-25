@@ -11,3 +11,17 @@
 - Bandingkan dua instalasi bersih dengan `-PMIUIX_UI=false` dan `true`, data serta perangkat sama, tanpa debugger. Catat waktu mulai, memori, p95 frame dan proporsi frame lambat saat gulir dan membuka chat. Selidiki kenaikan p95 di atas 5% atau frame lambat di atas satu poin persentase.
 
 Permukaan netral membedakan daftar dan percakapan. Biru menandai tindakan utama dan pesan belum dibaca. Judul Miuix mengikuti skala teks sistem; jarak avatar dan teks memisahkan pengirim dari pratinjau. Baris Telegram mempertahankan posisi gestur dan daur ulang. Gelembung membedakan arah pesan lewat posisi dan warna. Transisi mengikuti kontrol Telegram yang sudah ada.
+
+## Percobaan pencarian nama
+
+`-PMIUIX_RUST_SEARCH=true` mengaktifkan prafilter grup dan channel dari antrean penyimpanan. Tanpa opsi ini, aplikasi memakai pencarian Telegram dan tidak membutuhkan Rust. Tidak ada cache nama. Pencarian pengguna, username, kontak, pesan dan server tetap di Telegram. Jika JNI gagal atau menolak kandidat yang cocok menurut Java, seluruh kandidat diteruskan ke Telegram. Pemeriksaan ulang serta pembacaan nama tambahan punya biaya.
+
+Sampel pertama Windows, JDK 21, Rust release, `LocalNameFilterTest`, 50 pemanasan dan 100 putaran, tanpa `-Xcheck:jni`. Waktu p95 dalam mikrodetik, hanya pemanggilan filter dengan masukan sintetis:
+
+| Nama | Java | JNI termasuk salinan |
+| ---: | ---: | ---: |
+| 50 | 151,8 | 257,7 |
+| 200 | 1264,1 | 7778,9 |
+| 600 | 100,4 | 2591,9 |
+
+Sampel host berfluktuasi. Belum ada pengukuran Android. Bandingkan `MessagesStorage.localSearch` dan waktu ketikan sampai hasil tampil di perangkat yang sama, masing-masing dengan 50, 200, 600 dialog dan jeda asli. Periksa hasil identik, kueri lama, akun berganti, transliterasi, emoji dan duplikat. Pertahankan default nonaktif hingga p95 lokal pada 600 membaik sedikitnya 10% tanpa regresi daftar kecil atau waktu total. Periksa APK uji memiliki `lib/<abi>/libmiuix_search.so` untuk empat ABI serta JNI termuat pada perangkat.

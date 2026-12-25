@@ -19380,6 +19380,43 @@ public class MessagesStorage extends BaseController {
     }
 
 
+    private ArrayList<Long> filterChatNames(ArrayList<Long> ids, String[] terms) {
+        ArrayList<Long> candidates = new ArrayList<>();
+        ArrayList<String> names = new ArrayList<>();
+        SQLiteCursor rows = null;
+        try {
+            rows = getDatabase().queryFinalized("SELECT uid, name FROM chats WHERE uid IN(" + TextUtils.join(",", ids) + ")");
+            while (rows.next()) {
+                String name = rows.stringValue(1);
+                if (name == null) return ids;
+                candidates.add(rows.longValue(0));
+                names.add(name);
+                names.add(LocaleController.getInstance().getTranslitString(name));
+            }
+        } catch (SQLiteException | RuntimeException ignored) {
+            return ids;
+        } finally {
+            if (rows != null) rows.dispose();
+        }
+        boolean[] hits = LocalNameFilter.match(names.toArray(new String[0]), terms);
+        if (hits == null) return ids;
+        ArrayList<Long> filtered = new ArrayList<>();
+        for (int i = 0; i < candidates.size(); i++) {
+            if (hits[2 * i] || hits[2 * i + 1]) {
+                filtered.add(candidates.get(i));
+            } else {
+                // Keep the experiment lossless even if a native version rejects a valid match.
+                for (int j = 2 * i; j <= 2 * i + 1; j++) {
+                    String name = names.get(j);
+                    for (String q : terms) {
+                        if (name == null || name.startsWith(q) || name.contains(" " + q)) return ids;
+                    }
+                }
+            }
+        }
+        return filtered;
+    }
+
     public void localSearch(int dialogsType, String query, ArrayList<Object> resultArray, ArrayList<CharSequence> resultArrayNames, ArrayList<TLRPC.User> encUsers, ArrayList<Long> onlyDialogIds, int folderId) {
         long selfUserId = UserConfig.getInstance(currentAccount).getClientUserId();
         SQLiteCursor cursor = null;
@@ -19525,6 +19562,9 @@ public class MessagesStorage extends BaseController {
                 cursor = null;
             }
 
+            if (BuildConfig.MIUIX_RUST_SEARCH && !chatsToLoad.isEmpty() && Thread.currentThread() == getStorageQueue()) {
+                chatsToLoad = filterChatNames(chatsToLoad, search);
+            }
             if (!chatsToLoad.isEmpty()) {
                 cursor = getDatabase().queryFinalized(String.format(Locale.US, "SELECT data, name FROM chats WHERE uid IN(%s)", TextUtils.join(",", chatsToLoad)));
                 while (cursor.next()) {

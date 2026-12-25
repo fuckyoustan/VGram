@@ -44,6 +44,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.LocalNameFilter;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
@@ -150,6 +151,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     private String currentMessagesQuery;
     private int nextSearchRate;
     private int lastSearchId;
+    private int searchSequence;
     private int lastGlobalSearchId;
     private int lastLocalSearchId;
     private int lastMessagesSearchId;
@@ -968,8 +970,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         }
         String q = query.trim().toLowerCase();
         if (q.length() == 0) {
-            lastSearchId = 0;
-            updateSearchResults(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), lastSearchId);
+            updateSearchResults(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), searchId);
             return;
         }
         MessagesStorage.getInstance(currentAccount).getStorageQueue().postRunnable(() -> {
@@ -980,12 +981,13 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
 
             MessagesStorage.getInstance(currentAccount).localSearch(dialogsType, q, resultArray, resultArrayNames, encUsers, filterDialogIds, -1);
             updateSearchResults(resultArray, resultArrayNames, encUsers, contacts, searchId);
-            FiltersView.fillTipDates(q, localTipDates);
-            localTipArchive = false;
-            if (q.length() >= 3 && (LocaleController.getString(R.string.ArchiveSearchFilter).toLowerCase().startsWith(q) || "archive".startsWith(query))) {
-                localTipArchive = true;
-            }
+            ArrayList<FiltersView.DateData> dates = new ArrayList<>();
+            FiltersView.fillTipDates(q, dates);
+            boolean archive = q.length() >= 3 && (LocaleController.getString(R.string.ArchiveSearchFilter).toLowerCase().startsWith(q) || "archive".startsWith(query));
             AndroidUtilities.runOnUIThread(() -> {
+                if (!isCurrentLocalSearch(searchId)) return;
+                localTipDates = dates;
+                localTipArchive = archive;
                 if (filtersDelegate != null) {
                     filtersDelegate.updateFiltersView(false, null, localTipDates, localTipArchive);
                 }
@@ -994,12 +996,17 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     }
 
 
+    private boolean isCurrentLocalSearch(int searchId) {
+        return LocalNameFilter.current(currentAccount, UserConfig.selectedAccount, selfUserId,
+                UserConfig.getInstance(currentAccount).getClientUserId(), searchId, lastSearchId);
+    }
+
     private void updateSearchResults(final ArrayList<Object> result, final ArrayList<CharSequence> names, final ArrayList<TLRPC.User> encUsers,  final ArrayList<ContactsController.Contact> contacts, final int searchId) {
         AndroidUtilities.runOnUIThread(() -> {
-            waitingResponseCount--;
-            if (searchId != lastSearchId) {
+            if (!isCurrentLocalSearch(searchId)) {
                 return;
             }
+            waitingResponseCount--;
             lastLocalSearchId = searchId;
             if (lastGlobalSearchId != searchId) {
                 searchAdapterHelper.clear();
@@ -1226,7 +1233,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 searchResultHashtags.clear();
             }
 
-            lastSearchId++;
+            lastSearchId = ++searchSequence;
             final int searchId = lastSearchId;
             waitingResponseCount = 3;
             globalSearchCollapsed = true;
