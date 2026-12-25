@@ -1,4 +1,4 @@
-import com.telegrammiuix.ui.resolveColor
+import com.vgram.app.ui.resolveColor
 import java.io.File
 import kotlin.math.pow
 import org.junit.Assert.*

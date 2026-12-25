@@ -1,4 +1,4 @@
-package com.telegrammiuix.ui
+package com.vgram.app.ui
 
 import android.content.Context
 import android.view.View

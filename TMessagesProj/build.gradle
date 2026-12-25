@@ -186,6 +186,9 @@ android {
 
     defaultConfig {
         minSdk 23
+        if (providers.gradleProperty('VGRAM_ARM64_ONLY').getOrElse('false').toBoolean()) {
+            ndk.abiFilters.add('arm64-v8a')
+        }
         def apiId = providers.gradleProperty('TG_API_ID').getOrElse('')
         def apiHash = providers.gradleProperty('TG_API_HASH').getOrElse('')
         buildConfigField 'int', 'TG_APP_ID', apiId ==~ /[1-9][0-9]{0,8}/ ? apiId : '0'

@@ -2604,7 +2604,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     public void setMiuixTitle(String label, TitleState state) {
-        miuixTitle = com.telegrammiuix.ui.MiuixHeader.create(getContext(), label, getThemedColor(Theme.key_actionBarDefaultTitle));
+        miuixTitle = com.vgram.app.ui.MiuixHeader.create(getContext(), label, getThemedColor(Theme.key_actionBarDefaultTitle));
         miuixTitle.setVisibility(INVISIBLE);
         // The native title keeps the localized label and its existing accessibility and touch actions.
         miuixTitle.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -2613,16 +2613,16 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             SimpleTextView title = titleTextView[0];
             boolean main = title != null && title.getVisibility() == VISIBLE && title.getAlpha() == 1f
                     && miuixTitle.getWidth() > 0 && TextUtils.equals(label, title.getText());
-            boolean use = com.telegrammiuix.ui.HeaderModeKt.showHeader(main,
+            boolean use = com.vgram.app.ui.HeaderModeKt.showHeader(main,
                     titleOverlayShown || titleAnimationRunning || actionModeVisible || isSearchFieldVisible || state.busy());
             miuixTitle.setVisibility(use ? VISIBLE : INVISIBLE);
             if (use) {
                 int key = Theme.key_actionBarDefaultTitle;
-                int color = com.telegrammiuix.ui.PaletteKt.resolveColor(
+                int color = com.vgram.app.ui.PaletteKt.resolveColor(
                         resourcesProvider == null ? null : Theme.getColor(key, resourcesProvider),
                         Theme.hasThemeKey(key) ? Theme.getColor(key) : null,
                         Theme.isCurrentThemeDark() ? 0xfff4f5f7 : 0xff191a1c);
-                com.telegrammiuix.ui.MiuixHeader.update(miuixTitle, label, color);
+                com.vgram.app.ui.MiuixHeader.update(miuixTitle, label, color);
             }
             return true;
         };

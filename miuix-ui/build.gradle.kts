@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.telegrammiuix.ui"
+    namespace = "com.vgram.app.ui"
     compileSdk = 36
     defaultConfig { minSdk = 23 }
     buildFeatures { compose = true }

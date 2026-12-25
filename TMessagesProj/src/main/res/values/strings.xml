@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">Miuix Chat</string>
-    <string name="AppNameBeta">Miuix Chat Beta</string>
+    <string name="AppName">VGram</string>
+    <string name="AppNameBeta">VGram Beta</string>
     <string name="MiuixDescription">Unofficial client using the Telegram API</string>
     <string name="LanguageName">English</string>
     <string name="English">English</string>

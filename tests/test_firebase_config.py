@@ -19,12 +19,12 @@ class FirebaseConfigTest(unittest.TestCase):
         self.assertNotIn('GOOGLE_SERVICES_JSON', task)
 
     def test_package(self):
-        package = 'com.telegrammiuix.beta'
+        package = 'com.vgram.app.beta'
         data = {'client': [{'client_info': {'android_client_info': {'package_name': package}}}]}
         validate(data, package)
         for config in ({}, data, {'client': None}, {'client': [None]}, ['wrong']):
             with self.assertRaises(ValueError):
-                validate(config, 'com.telegrammiuix')
+                validate(config, 'com.vgram.app')
         with self.assertRaises(ValueError):
             validate(dict(data, private_key='forbidden'), package)
 
@@ -34,9 +34,9 @@ class FirebaseConfigTest(unittest.TestCase):
             config = Path(directory, 'TMessagesProj_App/google-services.json')
             config.parent.mkdir()
             config.write_bytes(b'private local file')
-            client = {'client_info': {'android_client_info': {'package_name': 'com.telegrammiuix.beta'}}}
+            client = {'client_info': {'android_client_info': {'package_name': 'com.vgram.app.beta'}}}
             env = dict(os.environ, GOOGLE_SERVICES_JSON=json.dumps({'client': [client]}))
-            result = subprocess.run([sys.executable, script, 'com.telegrammiuix.beta', '--install'],
+            result = subprocess.run([sys.executable, script, 'com.vgram.app.beta', '--install'],
                                     cwd=directory, env=env, capture_output=True)
             self.assertNotEqual(0, result.returncode)
             self.assertEqual(b'private local file', config.read_bytes())
