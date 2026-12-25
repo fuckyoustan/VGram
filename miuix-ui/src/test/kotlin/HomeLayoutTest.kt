@@ -1,0 +1,55 @@
+import com.vgram.app.ui.HomeLayout
+import org.junit.Assert.*
+import org.junit.Test
+
+class HomeLayoutTest {
+    @Test fun fixedUnlessExplicitlyFloating() {
+        for (value in listOf(null, 42, "fixed", "other")) assertFalse(HomeLayout.floating(value))
+        assertTrue(HomeLayout.floating("floating"))
+    }
+
+    @Test fun navigationFitsAvailableSpace() {
+        assertEquals(320, HomeLayout.barWidth(320, false, 320))
+        assertEquals(320, HomeLayout.barWidth(320, true, 320))
+        assertEquals(344, HomeLayout.barWidth(600, true, 320))
+        assertEquals(600, HomeLayout.barWidth(600, false, 320))
+        for (inset in listOf(0, 24)) {
+            assertEquals(64 + inset, HomeLayout.barBottom(64, inset, false))
+            assertEquals(72 + inset, HomeLayout.barBottom(64, inset, true))
+        }
+    }
+
+    @Test fun dynamicDestinations() {
+        assertEquals(0, HomeLayout.chatsPosition(false))
+        assertEquals(1, HomeLayout.chatsPosition(true))
+        assertTrue(HomeLayout.callsVisible(false, true))
+        assertFalse(HomeLayout.callsVisible(true, true))
+        assertFalse(HomeLayout.callsVisible(false, false))
+    }
+
+    @Test fun boundariesFollowAdjacentDialogKinds() {
+        with(HomeLayout) {
+            assertEquals(0, section(0, 0, 0))
+            assertEquals(0, section(PINNED, 0, RECENT))
+            for (kind in listOf(PINNED, RECENT)) {
+                assertEquals(FIRST or LAST, section(0, kind, 0))
+                assertEquals(FIRST, section(0, kind, kind))
+                assertEquals(0, section(kind, kind, kind))
+                assertEquals(LAST, section(kind, kind, 0))
+            }
+            assertEquals(LAST, section(PINNED, PINNED, RECENT))
+            assertEquals(FIRST, section(PINNED, RECENT, RECENT))
+            assertEquals(FIRST or LAST, section(0, PINNED, RECENT))
+            assertEquals(FIRST, section(0, RECENT, RECENT))
+        }
+    }
+
+    @Test fun collapseTracksScrollEvenWithStories() {
+        assertEquals(1f, HomeLayout.expansion(0, 48))
+        assertEquals(1f, HomeLayout.expansion(20, 48))
+        assertEquals(.5f, HomeLayout.expansion(-24, 48))
+        assertEquals(0f, HomeLayout.expansion(-48, 48))
+        assertEquals(0f, HomeLayout.expansion(-130, 48))
+        assertEquals(0f, HomeLayout.expansion(0, 0))
+    }
+}
