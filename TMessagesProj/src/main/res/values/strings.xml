@@ -7,6 +7,10 @@
     <string name="VgramFloating">Floating</string>
     <string name="VgramPinned">Pinned</string>
     <string name="VgramRecent">Recent</string>
+    <string name="VgramCloseSearch">Close search</string>
+    <string name="VgramClearFilters">Clear search filters</string>
+    <string name="VgramEndSelection">Cancel selection</string>
+    <string name="VgramContactsPermission">Contacts access required</string>
     <string name="MiuixDescription">Unofficial client using the Telegram API</string>
     <string name="LanguageName">English</string>
     <string name="English">English</string>

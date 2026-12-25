@@ -1129,7 +1129,11 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
     }
 
     private void checkCollapsedProgress() {
+        boolean wasCollapsed = collapsedProgress > 0f;
         collapsedProgress = 1f - AndroidUtilities.lerp(1f - collapsedProgress1, 1f, 1f - collapsedProgress2);
+        if (wasCollapsed != (collapsedProgress > 0f) && getParent() instanceof View) {
+            ((View) getParent()).invalidate();
+        }
         checkUi_titleVisibility();
 
         int state = EXPANDED_STATE;

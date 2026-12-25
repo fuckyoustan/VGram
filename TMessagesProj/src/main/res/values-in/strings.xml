@@ -5,4 +5,8 @@
     <string name="VgramFloating">Mengambang</string>
     <string name="VgramPinned">Disematkan</string>
     <string name="VgramRecent">Terbaru</string>
+    <string name="VgramCloseSearch">Tutup pencarian</string>
+    <string name="VgramClearFilters">Hapus filter pencarian</string>
+    <string name="VgramEndSelection">Batalkan pilihan</string>
+    <string name="VgramContactsPermission">Perlu izin akses kontak</string>
 </resources>

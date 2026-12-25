@@ -382,8 +382,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         if (UserConfig.getInstance(currentAccount).syncContacts && !hasPermission && MessagesController.getGlobalNotificationsSettings().getBoolean("askAboutContacts2", true)) {
             tabs[INDEX_CONTACTS].setCounter("!", true, true);
+            tabs[INDEX_CONTACTS].setCounterDescription(getString(R.string.VgramContactsPermission));
         } else {
             tabs[INDEX_CONTACTS].setCounter(null, true, true);
+            tabs[INDEX_CONTACTS].setCounterDescription(null);
         }
     }
 
@@ -511,8 +513,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (unreadCount > 0) {
             final String unreadCountFmt = LocaleController.formatNumber(unreadCount, ',');
             tabs[INDEX_CHATS].setCounter(unreadCountFmt, false, animated);
+            tabs[INDEX_CHATS].setCounterDescription(LocaleController.formatPluralString("AccDescrUnreadCount", unreadCount));
         } else {
             tabs[INDEX_CHATS].setCounter(null, false, animated);
+            tabs[INDEX_CHATS].setCounterDescription(null);
         }
     }
 

@@ -1637,8 +1637,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 } else {
                     containersAlpha = (1f - pHalf);
                 }
-                if (isMiuixHome() && hasStories && dialogStoriesCell.getCollapsedProgress() <= 0f) {
-                    containersAlpha = 1f - MathUtils.clamp(p / dialogStoriesCell.K, 0f, 1f);
+                if (isMiuixHome() && hasStories) {
+                    containersAlpha = com.vgram.app.ui.HomeLayout.storiesHeaderAlpha(p, dialogStoriesCell.K, dialogStoriesCell.getCollapsedProgress());
                 }
             }
             actionBar.setTranslationY(0);
@@ -1879,6 +1879,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     canvas.translate(view.getX(), view.getY());
                     if (dialogCell != null) {
                         dialogCell.rightFragmentOffset = -scrollOffset;
+                        dialogCell.drawHomeHeading(canvas, headingPaint, 0, dialogCell.collapseOffset + scrollOffset * rightFragmentOpenedProgress);
                     } else {
                         canvas.saveLayerAlpha(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight(), (int) (255 * (1f - rightFragmentOpenedProgress)), Canvas.ALL_SAVE_FLAG);
                     }
@@ -1959,6 +1960,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         } else {
                             canvas.translate(view.getX(), maxBottom + view.getTop() - maxUndrawTop);
                         }
+                        dialogCell.drawHomeHeading(canvas, headingPaint, 0, 0);
                         view.draw(canvas);
 
                         canvas.restoreToCount(restoreCount);
@@ -2021,7 +2023,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         @Override
         public boolean drawChild(Canvas canvas, View child, long drawingTime) {
             if (child instanceof DialogCell) {
-                ((DialogCell) child).drawHomeHeading(canvas, headingPaint);
+                ((DialogCell) child).drawHomeHeading(canvas, headingPaint, child.getLeft(), child.getY());
             }
             if (drawMovingViewsOverlayed() && child instanceof DialogCell && ((DialogCell) child).isMoving()) {
                 return true;
@@ -3220,6 +3222,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         fragmentSearchField = new FragmentSearchField(context, resourceProvider) {
+            @Override
+            protected boolean isSearchSelectionActive() {
+                return searchViewPager != null && searchViewPager.actionModeShowing();
+            }
+
             @Override
             public boolean dispatchTouchEvent(MotionEvent ev) {
                 if (ev.getAction() == MotionEvent.ACTION_DOWN && getAlpha() < 0.25f) {

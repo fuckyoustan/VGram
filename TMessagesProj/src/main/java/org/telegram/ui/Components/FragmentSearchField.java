@@ -189,7 +189,30 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     public void setHomeStyle() {
         homeStyle = true;
         editText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        setPadding(getPaddingLeft(), 0, getPaddingRight(), 0);
+        int target = getResources().getDimensionPixelSize(R.dimen.vgram_search_target);
+        LayoutParams close = (LayoutParams) closeIcon.getLayoutParams();
+        close.width = close.height = target;
+        close.leftMargin = close.rightMargin = 0;
+        LayoutParams icons = (LayoutParams) additionalIconsLayout.getLayoutParams();
+        icons.leftMargin = icons.rightMargin = target;
+        closeIcon.bringToFront();
+        closeIcon.setFocusable(true);
+        closeIcon.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                int action = hasRemovableFilters() ? R.string.VgramClearFilters
+                        : isSearchSelectionActive() ? R.string.VgramEndSelection : R.string.VgramCloseSearch;
+                info.setClassName(android.widget.ImageButton.class.getName());
+                info.setContentDescription(LocaleController.getString(action));
+            }
+        });
         updateColors();
+    }
+
+    protected boolean isSearchSelectionActive() {
+        return false;
     }
 
     @Override
@@ -198,9 +221,9 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         if (bg != null) {
             bg.setBounds(
                 getPaddingLeft(),
-                getPaddingTop(),
+                homeStyle ? dp(4) : getPaddingTop(),
                 getWidth() - getPaddingRight(),
-                getHeight() - getPaddingBottom()
+                getHeight() - (homeStyle ? dp(4) : getPaddingBottom())
             );
             bg.draw(canvas);
         }
@@ -223,6 +246,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     }
 
     public void setBlurredBackgroundVisibility(float visibility) {
+        if (homeStyle) return;
         final int alpha = (int) (255 * visibility);
         boolean changed = false;
         if (blurredBackgroundDrawable != null) {

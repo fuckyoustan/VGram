@@ -237,6 +237,12 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     private Drawable premiumStarDrawable;
 
+    public void setCounterDescription(String description) {
+        if (!homeTab) return;
+        CharSequence label = textView.getText();
+        setContentDescription(TextUtils.isEmpty(description) ? label : label + ", " + description);
+    }
+
     public void setCounter(String text, boolean isError, boolean animated) {
         counter.setText(text, animated);
         isHasCounterAnimator.setValue(!TextUtils.isEmpty(text), animated);

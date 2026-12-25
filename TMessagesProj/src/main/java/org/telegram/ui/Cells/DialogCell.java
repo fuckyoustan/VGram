@@ -225,14 +225,14 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         invalidate();
     }
 
-    public void drawHomeHeading(Canvas canvas, Paint paint) {
+    public void drawHomeHeading(Canvas canvas, Paint paint, float left, float top) {
         if (homeHeading == null) return;
         paint.setTextSize(14 * getResources().getDisplayMetrics().scaledDensity);
         paint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
         paint.setAlpha(Math.round(paint.getAlpha() * getAlpha()));
         paint.setTextAlign(LocaleController.isRTL ? Paint.Align.RIGHT : Paint.Align.LEFT);
-        canvas.drawText(homeHeading, LocaleController.isRTL ? getRight() - dp(14) : getLeft() + dp(14),
-                getY() - dp(8) - paint.descent(), paint);
+        canvas.drawText(homeHeading, left + (LocaleController.isRTL ? getWidth() - dp(14) : dp(14)),
+                top - dp(8) - paint.descent(), paint);
     }
 
     @Override
@@ -2945,7 +2945,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 if (thumbsCount > 0 && messageNameString != null) {
                     messageWidth += dp(5);
                 }
-                messageLayout = StaticLayoutEx.createStaticLayout(messageStringFinal, currentMessagePaint, messageWidth, align, 1.0f, dp(1), false, TextUtils.TruncateAt.END, messageWidth, messageNameString != null ? 1 : 2);
+                boolean singleLine = messageNameString != null || (homeKind != 0 && isForumCell() && buttonLayout != null);
+                messageLayout = StaticLayoutEx.createStaticLayout(messageStringFinal, currentMessagePaint, messageWidth, align, 1.0f, dp(1), false, TextUtils.TruncateAt.END, messageWidth, singleLine ? 1 : 2);
             } else {
                 if (thumbsCount > 0) {
                     messageWidth += dp((thumbsCount * (thumbSize + 2) - 2) + 5);
@@ -2961,6 +2962,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         } catch (Exception e) {
             messageLayout = null;
             FileLog.e(e);
+        }
+        if (homeKind != 0 && isForumCell() && messageLayout != null && buttonLayout != null) {
+            int topicTop = messageTop - (hasTags() ? dp(10) : 0);
+            buttonTop = HomeLayout.forumPreviewTop(buttonTop, topicTop, messageLayout.getHeight(), dp(4));
+            for (int i = 0; i < thumbsCount; i++) thumbImage[i].setImageY(buttonTop);
         }
         animatedEmojiStack = AnimatedEmojiSpan.update(AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, this, animatedEmojiStack, messageLayout);
 

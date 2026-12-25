@@ -26,4 +26,10 @@ object HomeLayout {
 
     @JvmStatic fun expansion(offset: Int, range: Int) =
         if (range <= 0) 0f else (1f + offset.toFloat() / range).coerceIn(0f, 1f)
+
+    @JvmStatic fun storiesHeaderAlpha(progress: Float, threshold: Float, collapsed: Float) =
+        if (collapsed > 0f || threshold <= 0f) 0f else (1f - progress / threshold).coerceIn(0f, 1f)
+
+    @JvmStatic fun forumPreviewTop(defaultTop: Int, topicTop: Int, topicHeight: Int, gap: Int) =
+        maxOf(defaultTop, topicTop + topicHeight + gap)
 }
