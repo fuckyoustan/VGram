@@ -1,8 +1,8 @@
-# Pemeriksaan Miuix Chat
+# Pemeriksaan VGram
 
 ## Tema dan percakapan
 
-`./gradlew -p miuix-ui testDebugUnitTest assembleDebug` menguji prioritas warna, kontras pasangan teks pada aset siang/malam, dan kondisi judul. Ini pengujian pustaka. Pemeriksaan berikut masih membutuhkan APK dan perangkat.
+Job `verify` di [GitHub Actions](../.github/workflows/apk.yml) menguji prioritas warna, kontras pasangan teks pada aset siang/malam, dan kondisi judul. Pemeriksaan berikut masih membutuhkan APK dan perangkat.
 
 - Instal baru dan buka kembali setelah memilih tema lain. Uji mode terang, gelap, otomatis, tema per chat dan pratinjau yang dibatalkan. Bandingkan warna, wallpaper dan ukuran teks sebelum dan sesudah batal.
 - Gunakan akun biasa dan Premium, dengan dan tanpa stories. Periksa satu judul saja saat berpindah tab, akun, arsip, status koneksi, seleksi, pencarian dan rotasi. Ketuk judul, cari, tulis, dan buka status emoji.
@@ -24,21 +24,11 @@ Sampel pertama Windows, JDK 21, Rust release, `LocalNameFilterTest`, 50 pemanasa
 | 200 | 1264,1 | 7778,9 |
 | 600 | 100,4 | 2591,9 |
 
-Sampel host berfluktuasi. Belum ada pengukuran Android. Bandingkan `MessagesStorage.localSearch` dan waktu ketikan sampai hasil tampil di perangkat yang sama, masing-masing dengan 50, 200, 600 dialog dan jeda asli. Periksa hasil identik, kueri lama, akun berganti, transliterasi, emoji dan duplikat. Pertahankan default nonaktif hingga p95 lokal pada 600 membaik sedikitnya 10% tanpa regresi daftar kecil atau waktu total. Periksa APK uji memiliki `lib/<abi>/libmiuix_search.so` untuk empat ABI serta JNI termuat pada perangkat.
+Sampel host berfluktuasi. Belum ada pengukuran Android. Bandingkan `MessagesStorage.localSearch` dan waktu ketikan sampai hasil tampil di perangkat yang sama, masing-masing dengan 50, 200, 600 dialog dan jeda asli. Periksa hasil identik, kueri lama, akun berganti, transliterasi, emoji dan duplikat. Pertahankan default nonaktif hingga p95 lokal pada 600 membaik sedikitnya 10% tanpa regresi daftar kecil atau waktu total. APK CI reguler hanya menargetkan ARM64 dan tidak mengaktifkan Rust.
 
 ## Push dan akun
 
-Jalankan dari akar repositori dengan JDK 21 dan Python 3:
-
-```sh
-python -m unittest discover -s tests
-javac -d build/test TMessagesProj/src/main/java/org/telegram/messenger/PushHealth.java TMessagesProj/src/main/java/org/telegram/messenger/PushRegistration.java tests/PushHealthTest.java tests/PushRegistrationTest.java
-java -ea -cp build/test PushHealthTest
-java -ea -cp build/test org.telegram.messenger.PushRegistrationTest
-cargo test --locked --manifest-path rust/Cargo.toml
-```
-
-Hasil lokal: pustaka UI debug dan tiga tes Kotlin lulus. Tes Rust dan JVM memeriksa pencocokan, hasil lama, fallback dan JNI. `llvm-nm` menemukan ekspor `LocalNameFilter_nativeMatch` untuk arm64-v8a, armeabi-v7a, x86 dan x86_64. Tes JVM `PushHealthTest` memeriksa status per akun, pergantian permintaan token dan izin. Pemeriksaan Python atas sumber mendeteksi pola log sensitif dan perubahan jalur listener. Pengujian tersebut belum membuktikan pengiriman dari server.
+Lihat hasil per commit di GitHub Actions. Tes Rust dan JVM memeriksa pencocokan, hasil lama, fallback dan JNI. Tes JVM `PushHealthTest` memeriksa status per akun, pergantian permintaan token dan izin. Pemeriksaan Python atas sumber mendeteksi pola log sensitif dan perubahan jalur listener. Pengiriman APK oleh bot distribusi tidak membuktikan pengiriman FCM dari server Telegram.
 
 `PushHealth.INSTANCE` menyimpan status sementara selama proses berjalan. Periksa `available()`, `permitted()`, `token()`, `registration(account)` dan `lastPush(account)` di debugger. Izin diperbarui saat inisialisasi dan penerimaan pesan. `READY` berarti Firebase menyediakan token. `REGISTERED` berarti Telegram mengonfirmasi pendaftaran akun. `lastPush` berubah saat payload FCM dikenali untuk akun aktif, termasuk saat chat dibisukan. Jangan merekam token, isi pesan, identitas akun atau kunci di hasil pengujian.
 

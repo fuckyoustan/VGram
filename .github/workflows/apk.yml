@@ -1,38 +1,196 @@
-name: Miuix Chat debug
-on: workflow_dispatch
+name: VGram Android
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: Tujuan build
+        type: choice
+        required: true
+        default: test
+        options: [test, release]
+
 permissions:
   contents: read
+
+concurrency:
+  group: vgram-${{ github.ref }}-${{ inputs.build_type || 'auto' }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' && inputs.build_type != 'release' }}
+
+env:
+  BUILD_TYPE: ${{ (inputs.build_type == 'release' || (github.event_name == 'push' && github.ref_type == 'tag')) && 'release' || 'test' }}
+  ORG_GRADLE_PROJECT_VGRAM_ARM64_ONLY: 'true'
+
 jobs:
-  debug:
-    runs-on: ubuntu-latest
+  config:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    outputs:
+      kind: ${{ steps.route.outputs.kind }}
     steps:
-      - uses: actions/checkout@v4
+      - id: route
+        name: Periksa konfigurasi distribusi
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID != '' }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH != '' }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN != '' }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID != '' }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD != '' }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS != '' }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD != '' }}
+          FCM_VERIFIED: ${{ vars.FCM_VERIFIED == 'true' }}
+        run: |
+          required=(TG_API_ID TG_API_HASH GOOGLE_SERVICES_JSON TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID)
+          if [[ "$BUILD_TYPE" == release ]]; then
+            required+=(RELEASE_KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD FCM_VERIFIED)
+          fi
+          missing=()
+          for name in "${required[@]}"; do
+            if [[ "${!name}" != true ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} )); then
+            echo "::error::Konfigurasi Actions belum lengkap: ${missing[*]}"
+            exit 1
+          fi
+          echo "kind=$BUILD_TYPE" >> "$GITHUB_OUTPUT"
+
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - &checkout
+        uses: actions/checkout@v4
         with:
-          submodules: recursive
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - &java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
-      - run: python3 -m unittest discover -s tests
-      - name: Test push state and token refresh
+      - name: Tes konfigurasi, tema, FCM dan pengiriman
+        run: python3 -m unittest discover -s tests -v
+      - name: Tes JVM, Rust dan JNI
         run: |
-          javac -d build/test TMessagesProj/src/main/java/org/telegram/messenger/{PushHealth,PushRegistration}.java tests/{PushHealth,PushRegistration}Test.java
+          javac -d build/test TMessagesProj/src/main/java/org/telegram/messenger/{PushHealth,PushRegistration,LocalNameFilter}.java tests/{PushHealth,PushRegistration,LocalNameFilter}Test.java
           java -ea -cp build/test PushHealthTest
           java -ea -cp build/test org.telegram.messenger.PushRegistrationTest
-      - run: ./gradlew :miuix-ui:testDebugUnitTest :TMessagesProj:compileDebugJavaWithJavac --max-workers=2
-      - name: Verify Rust is scheduled before JNI packaging
+          java -ea -Djava.library.path=build/test -cp build/test org.telegram.messenger.LocalNameFilterTest missing
+          cargo test --locked --manifest-path rust/Cargo.toml
+          cargo build --locked --release --manifest-path rust/Cargo.toml
+          java -ea -Xcheck:jni -Djava.library.path=rust/target/release -cp build/test org.telegram.messenger.LocalNameFilterTest
+      - &modules
+        name: Siapkan submodul Telegram
+        run: git submodule update --init --recursive --depth 1 --jobs 4
+      - &sdk
+        name: Siapkan SDK dan NDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+      - name: Uji Miuix dan kompilasi Java Telegram
+        run: ./gradlew :miuix-ui:testDebugUnitTest :miuix-ui:assembleDebug :TMessagesProj:compileDebugJavaWithJavac --max-workers=2
+      - name: Periksa urutan tugas JNI opsional
         run: |
           ./gradlew -PMIUIX_RUST_SEARCH=true :TMessagesProj:mergeDebugJniLibFolders --dry-run --console=plain > "$RUNNER_TEMP/jni-tasks"
           awk '$1 == ":TMessagesProj:buildRustSearch" {built=1} $1 == ":TMessagesProj:mergeDebugJniLibFolders" && built {ok=1} END {exit !ok}' "$RUNNER_TEMP/jni-tasks"
-      - id: firebase
+
+  test:
+    needs: [config, verify]
+    if: needs.config.outputs.kind == 'test'
+    runs-on: ubuntu-24.04
+    steps: &delivery
+      - *checkout
+      - name: Tentukan versi dan tujuan
+        run: |
+          version=$(sed -n 's/^APP_VERSION_NAME=//p' gradle.properties)
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+)+$ ]]
+          if [[ "$BUILD_TYPE" == release ]]; then
+            if [[ "$GITHUB_REF" != refs/heads/main && "$GITHUB_REF" != "refs/tags/v$version" ]]; then
+              echo "::error::Pilih main atau tag v$version untuk rilis."
+              exit 1
+            fi
+            echo 'PACKAGE=com.vgram.app' >> "$GITHUB_ENV"
+            echo 'LABEL=VGram' >> "$GITHUB_ENV"
+            echo "TAG=v$version" >> "$GITHUB_ENV"
+          else
+            echo 'PACKAGE=com.vgram.app.beta' >> "$GITHUB_ENV"
+            echo 'LABEL=VGram Beta' >> "$GITHUB_ENV"
+          fi
+          echo "APK=VGram-$version-$BUILD_TYPE-arm64-v8a.apk" >> "$GITHUB_ENV"
+      - *java
+      - *modules
+      - *sdk
+      - name: Periksa klien Firebase
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: python3 Tools/firebase_config.py com.telegrammiuix.beta --install >> "$GITHUB_OUTPUT"
-      - run: ./gradlew :TMessagesProj_App:assembleAfatDebug --no-daemon
+        run: python3 Tools/firebase_config.py "$PACKAGE" --install
+      - name: Build VGram Beta
+        if: env.BUILD_TYPE == 'test'
         env:
           ORG_GRADLE_PROJECT_TG_API_ID: ${{ secrets.TG_API_ID }}
           ORG_GRADLE_PROJECT_TG_API_HASH: ${{ secrets.TG_API_HASH }}
-      - if: always() && steps.firebase.outputs.created == 'true'
-        run: rm -f TMessagesProj_App/google-services.json
+          ORG_GRADLE_PROJECT_MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+        run: ./gradlew :TMessagesProj_App:assembleAfatDebug --no-daemon --max-workers=2
+      - name: Build dan tanda tangani VGram
+        if: env.BUILD_TYPE == 'release'
+        env:
+          ORG_GRADLE_PROJECT_TG_API_ID: ${{ secrets.TG_API_ID }}
+          ORG_GRADLE_PROJECT_TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          ORG_GRADLE_PROJECT_MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          umask 077
+          export ORG_GRADLE_PROJECT_RELEASE_STORE_FILE="$RUNNER_TEMP/vgram.jks"
+          trap 'rm -f "$ORG_GRADLE_PROJECT_RELEASE_STORE_FILE"' EXIT
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$ORG_GRADLE_PROJECT_RELEASE_STORE_FILE"
+          unset RELEASE_KEYSTORE_BASE64
+          ./gradlew :TMessagesProj_App:assembleAfatRelease --no-daemon --max-workers=2
+      - name: Bersihkan konfigurasi sementara
+        if: always()
+        run: rm -f TMessagesProj_App/google-services.json "$RUNNER_TEMP/vgram.jks"
+      - name: Verifikasi APK, paket, label, ABI dan tanda tangan
+        run: |
+          shopt -s globstar nullglob
+          files=(TMessagesProj_App/build/outputs/apk/**/*.apk)
+          [[ ${#files[@]} == 1 ]]
+          cp "${files[0]}" "$APK"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --verbose "$APK"
+          "$tools/aapt" dump badging "$APK" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='$PACKAGE'" "$RUNNER_TEMP/badging"
+          grep -Fx "application-label:'$LABEL'" "$RUNNER_TEMP/badging"
+          grep -Fx "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging"
+          sha256sum "$APK" > "$APK.sha256"
+      - name: Siapkan pengiriman APK besar
+        run: |
+          if (( $(stat -c%s "$APK") > 50000000 )); then
+            python3 -m venv "$RUNNER_TEMP/telegram"
+            "$RUNNER_TEMP/telegram/bin/pip" install 'Telethon==1.46.0'
+            echo "$RUNNER_TEMP/telegram/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Kirim APK ke Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: python3 Tools/send_apk.py "$APK"
+      - name: Terbitkan APK dan SHA-256 di GitHub Releases
+        if: env.BUILD_TYPE == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" "$APK" "$APK.sha256" --target "$GITHUB_SHA" --title "VGram $TAG" --generate-notes
+
+  release:
+    needs: [config, verify]
+    if: needs.config.outputs.kind == 'release'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps: *delivery

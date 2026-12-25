@@ -1,18 +1,39 @@
-# Miuix Chat untuk Android
+# VGram untuk Android
 
 Klien tidak resmi yang menggunakan API Telegram. Fork ini mempertahankan login, penyimpanan akun, sinkronisasi, navigasi dan notifikasi Telegram Android. Tema Miuix mencakup daftar chat dan percakapan. Penyaringan nama lewat Rust masih dalam pengujian dan nonaktif secara bawaan.
 
 **Status: pengembangan.** Pengiriman FCM dari Telegram belum terverifikasi. Lihat [hasil pengujian dan syarat rilis](docs/verification.md).
 
-## Menyiapkan build
+## Build dan distribusi
 
-1. Jalankan `git submodule update --init --recursive --depth 1` dari akar fork. Pada Windows, aktifkan jalur panjang Git untuk checkout ini bila diperlukan. Gunakan JDK 21, Android SDK 36, Build Tools 36.0.0, NDK 27.2.12479018 dan CMake 3.22.1. Minimum Android API 23.
-2. Untuk menguji tema tanpa akun atau Firebase, jalankan `./gradlew -p miuix-ui testDebugUnitTest assembleDebug`. Modul mandiri memakai AGP 9.1.1. Proyek Telegram memakai AGP 9.5.2. Di PowerShell tanpa `gradlew.bat`, jalankan `java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain` dengan argumen yang sama.
-3. Dapatkan [API ID dan hash aplikasi sendiri](https://core.telegram.org/api/obtaining_api_id). Isi `TG_API_ID` dan `TG_API_HASH` di `~/.gradle/gradle.properties` pribadi. `MAPS_API_KEY` diperlukan untuk integrasi Google Maps. Nilai klien yang dikemas dalam APK bisa diekstrak.
-4. Daftarkan `com.telegrammiuix.beta` dan `com.telegrammiuix` di [Firebase](https://console.firebase.google.com/). Tempatkan konfigurasi klien di `TMessagesProj_App/google-services.json`. Periksa dengan `python Tools/firebase_config.py com.telegrammiuix.beta`. Jangan gunakan kunci server atau berkas akun layanan. Pastikan pengirim di sisi Telegram dapat mengirim ke proyek Firebase ini sesuai [dokumentasi push](https://core.telegram.org/api/push-updates).
-5. Jalankan `./gradlew :TMessagesProj_App:assembleAfatDebug`. Workflow manual `apk.yml` membaca rahasia CI `TG_API_ID`, `TG_API_HASH`, `GOOGLE_SERVICES_JSON`. Untuk build rilis, gunakan properti privat `RELEASE_STORE_FILE` (jalur absolut), `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, dan `RELEASE_KEY_PASSWORD` milik pengembang.
+Semua tes dan build dijalankan di [Actions > VGram Android](https://github.com/fuckyoustan/VGram/actions/workflows/apk.yml). Pilih **Run workflow** pada `main` untuk menjalankan salah satu jalur berikut. APK ditujukan untuk Android API 23 ke atas dengan prosesor ARM64.
 
-Untuk menguji Rust, pasang `cargo-ndk` 4.1.2 dan target `aarch64-linux-android`, `armv7-linux-androideabi`, `i686-linux-android`, `x86_64-linux-android`. Atur `ANDROID_NDK_HOME` lalu tambahkan `-PMIUIX_RUST_SEARCH=true` pada perintah build. Gunakan `-PMIUIX_UI=false` pada instalasi bersih untuk pembanding tampilan.
+| Pilihan | Pemicu otomatis | Aplikasi | Tujuan |
+| --- | --- | --- | --- |
+| `test` | Push ke `main` | VGram Beta (`com.vgram.app.beta`) | Pesan Telegram saja |
+| `release` | Tag `v` diikuti `APP_VERSION_NAME` | VGram (`com.vgram.app`) | Telegram dan GitHub Releases beserta SHA-256 |
+
+Pull request hanya menjalankan pemeriksaan kode. Workflow tidak menyimpan APK sebagai artefak Actions. Riwayat eksekusi tetap tersedia. Kedua aplikasi dapat dipasang berdampingan. Kunci debug sementara dari runner dapat berubah pada build berikutnya sehingga pemasangan ulang Beta bisa diperlukan.
+
+## Konfigurasi GitHub Actions
+
+Tambahkan nilai berikut di **Settings > Secrets and variables > Actions > Secrets** pada repositori VGram. Jangan menaruh nilainya di kode atau log.
+
+| Secret | Isi |
+| --- | --- |
+| `TG_API_ID`, `TG_API_HASH` | [Kredensial aplikasi Telegram](https://core.telegram.org/api/obtaining_api_id) milik pengembang VGram. |
+| `GOOGLE_SERVICES_JSON` | Isi JSON klien Android dari [Firebase](https://console.firebase.google.com/) dengan kedua nama paket di atas. Jangan gunakan akun layanan atau kunci server. |
+| `TELEGRAM_BOT_TOKEN` | Token bot distribusi dari BotFather. |
+| `TELEGRAM_CHAT_ID` | ID chat numerik atau `@username` channel. Mulai percakapan dengan bot atau beri bot izin mengirim dokumen di grup atau channel tujuan. |
+| `MAPS_API_KEY` | Opsional untuk Google Maps. Batasi penggunaannya sesuai paket dan sertifikat. |
+
+Bot API mengirim dokumen sampai 50.000.000 byte. Untuk APK lebih besar, Telethon memakai MTProto dengan bot yang sama, API ID dan hash aplikasi, serta sesi di memori runner. Pesan menyertakan jenis build, nomor run, cabang atau tag, commit dan SHA-256. Nilai klien Telegram dan Firebase yang dikemas ke APK dapat diekstrak. Batasi penerima build uji.
+
+## Rilis
+
+Tambahkan secret `RELEASE_KEYSTORE_BASE64` (keystore dalam Base64), `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, dan `RELEASE_KEY_PASSWORD`. Simpan salinan kunci di tempat aman untuk pembaruan. Setelah [pengiriman FCM dari Telegram](https://core.telegram.org/api/push-updates) terbukti di perangkat, atur **Variables > `FCM_VERIFIED`** ke `true`. Hapus konfirmasi ini bila konfigurasi push berubah.
+
+Naikkan `APP_VERSION_NAME` dan `APP_VERSION_CODE` di `gradle.properties` untuk setiap versi baru. Pilih `release` pada `main` atau dorong tag yang sesuai, misalnya `v13.4.6` untuk `13.4.6`. Gunakan satu pemicu per versi. Workflow memeriksa paket, label, ABI dan tanda tangan sebelum pengiriman. Publikasi GitHub berjalan setelah Telegram mengonfirmasi ukuran dokumen.
 
 ## Sumber dan lisensi
 
