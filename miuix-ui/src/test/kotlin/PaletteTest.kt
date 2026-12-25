@@ -33,6 +33,8 @@ class PaletteTest {
                 }
             }
             check("actionBarDefault", "actionBarDefaultTitle", "actionBarDefaultSubtitle", "actionBarDefaultIcon")
+            check("windowBackgroundGray", "windowBackgroundWhiteBlackText", "actionBarTabActiveText", "actionBarTabUnactiveText")
+            check("windowBackgroundWhite", "windowBackgroundWhiteBlackText", "windowBackgroundWhiteBlueText")
             check("windowBackgroundWhite", "chats_name", "chats_message", "chats_date", "actionBarTabActiveText", "actionBarTabUnactiveText")
             check("chats_unreadCounter", "chats_unreadCounterText")
             check("chat_messagePanelBackground", "chat_messagePanelText", "chat_messagePanelHint")
