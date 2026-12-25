@@ -1646,8 +1646,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
                 if (titleTextView[i] != null && titleTextView[i].getVisibility() != GONE) {
                     if (i == 0 && miuixTitle != null && isAttachedToWindow()) {
-                        miuixTitle.measure(MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST),
-                                MeasureSpec.makeMeasureSpec(getCurrentActionBarHeight(), MeasureSpec.AT_MOST));
+                        miuixTitle.measure(MeasureSpec.makeMeasureSpec(Math.max(0, availableWidth - dp(8)), MeasureSpec.AT_MOST),
+                                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
                     }
                     titleTextView[i].measure(MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(24) + titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom(), MeasureSpec.AT_MOST));
                     if (centerScale) {
@@ -1731,9 +1731,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 int titleLeft = centerTitleAndGlass ? (getMeasuredWidth() - titleTextView[i].getMeasuredWidth()) / 2 : textLeft;
                 if (i == 0 && miuixTitle != null) {
                     int w = miuixTitle.getMeasuredWidth(), h = miuixTitle.getMeasuredHeight();
-                    int x = centerTitleAndGlass ? (getMeasuredWidth() - w) / 2 : textLeft;
+                    int x = centerTitleAndGlass ? (getMeasuredWidth() - w) / 2 : Math.max(dp(26), textLeft);
                     int y = additionalTop + (getCurrentActionBarHeight() - h) / 2;
                     miuixTitle.layout(x, y, x + w, y + h);
+                    miuixTitle.setPivotX(centerTitleAndGlass ? w / 2f : 0);
+                    miuixTitle.setPivotY(h / 2f);
+                    setMiuixExpansion(miuixExpansion);
                 }
                 titleTextView[i].layout(titleLeft, additionalTop + textTop - titleTextView[i].getPaddingTop(), titleLeft + titleTextView[i].getMeasuredWidth(), additionalTop + textTop + titleTextView[i].getTextHeight() - titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom());
             }
@@ -2603,6 +2606,17 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         boolean busy();
     }
 
+    private float miuixExpansion = 1f;
+
+    public void setMiuixExpansion(float expansion) {
+        miuixExpansion = expansion;
+        if (miuixTitle == null || miuixTitle.getHeight() == 0) return;
+        float fit = (float) getCurrentActionBarHeight() / miuixTitle.getHeight();
+        float scale = Math.min(1f, fit) * (20f + 12f * expansion) / 32f;
+        miuixTitle.setScaleX(scale);
+        miuixTitle.setScaleY(scale);
+    }
+
     public void setMiuixTitle(String label, TitleState state) {
         miuixTitle = com.vgram.app.ui.MiuixHeader.create(getContext(), label, getThemedColor(Theme.key_actionBarDefaultTitle));
         miuixTitle.setVisibility(INVISIBLE);
@@ -2617,7 +2631,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     titleOverlayShown || titleAnimationRunning || actionModeVisible || isSearchFieldVisible || state.busy());
             miuixTitle.setVisibility(use ? VISIBLE : INVISIBLE);
             if (use) {
-                int key = Theme.key_actionBarDefaultTitle;
+                int key = Theme.key_windowBackgroundWhiteBlackText;
                 int color = com.vgram.app.ui.PaletteKt.resolveColor(
                         resourcesProvider == null ? null : Theme.getColor(key, resourcesProvider),
                         Theme.hasThemeKey(key) ? Theme.getColor(key) : null,

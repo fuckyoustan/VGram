@@ -1,5 +1,19 @@
 # Pemeriksaan VGram
 
+## Beranda Chat Miuix
+
+`HomeLayoutTest` mencakup preferensi kosong atau rusak, lebar 320 dan 600 dp, inset 0 dan 24 dp, tab opsional, batas kelompok dan progres gulir. `test_home.py` memeriksa label bawaan dan Indonesia serta pemakaian kebijakan kelompok dan gulir oleh host Java. Keduanya berjalan di GitHub Actions. Pemeriksaan kode dan kompilasi belum membuktikan tampilan pada perangkat.
+
+| Pemeriksaan perangkat yang masih diperlukan | Hasil yang diharapkan |
+| --- | --- |
+| Pengaturan Chat, Daftar Chat, Gaya navigasi | Tetap saat instalasi baru. Mengambang berlaku saat kembali. Tab dan posisi gulir tetap sama. Pilihan bertahan setelah mulai ulang dan ganti akun. |
+| Berita aktif atau nonaktif, Panggilan aktif atau nonaktif, akun berbeda | Ketuk, tekan lama, ketuk ulang dan geser membuka tujuan yang sesuai. Avatar dan lencana mengikuti akun. |
+| Tanpa sematan, semua disematkan, campuran, sematan berbeda per folder | Satu judul per kelompok berisi chat. Seret, lepas sematan dan arsipkan tanpa memindahkan baris layanan ke kelompok. |
+| Stories terbuka, tertutup, milik sendiri atau kosong | Satu judul saat menggulir. Aksi status, koneksi, pencarian, tulis dan pilih banyak tetap tersedia pada mode yang sesuai. |
+| Kedua gaya navigasi, gestur dan tiga tombol, layar 320 dp hingga tablet | Chat terakhir dan tombol tulis dapat dijangkau, termasuk saat pembaruan aplikasi tersedia. |
+
+Judul besar menunjukkan halaman aktif dan mengecil agar ada ruang saat membaca. Jarak antarbagian memisahkan sematan tanpa menambah indeks chat. Permukaan terang atau gelap mengikuti tema pengguna. Garis bawah menunjukkan folder aktif. Bayangan tipis hanya membedakan bilah mengambang dari konten di bawahnya.
+
 ## Tema dan percakapan
 
 Job `verify` di [GitHub Actions](../.github/workflows/apk.yml) menguji prioritas warna, kontras pasangan teks pada aset siang/malam, dan kondisi judul. Pemeriksaan berikut masih membutuhkan APK dan perangkat.

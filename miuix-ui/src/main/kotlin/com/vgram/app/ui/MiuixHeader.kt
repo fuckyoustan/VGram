@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -28,7 +29,7 @@ object MiuixHeader {
                     text = state.label.value,
                     modifier = Modifier.semantics { heading() },
                     color = Color(state.foreground.intValue),
-                    style = MiuixTheme.textStyles.title3,
+                    style = MiuixTheme.textStyles.title3.copy(fontSize = 32.sp, lineHeight = 40.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

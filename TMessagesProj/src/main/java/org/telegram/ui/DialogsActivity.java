@@ -1608,6 +1608,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         return -lerp(dp(4), dp(SEARCH_FIELD_HEIGHT), animatorSearchVisible.getFloatValue());
     }
 
+    private boolean isMiuixHome() {
+        return org.telegram.messenger.BuildConfig.MIUIX_UI && hasMainTabs && !onlySelect && !inPreviewMode
+                && folderId == 0 && communityId == 0 && initialDialogsType == DIALOGS_TYPE_DEFAULT && isMainDialogList();
+    }
+
     private void updateStoriesViewAlpha(float alpha) {
         final float factorSearch = Utilities.clamp(searchAnimationProgress * 2, 1f, 0f);
         dialogStoriesCell.setAlpha((1f - progressToActionMode) * alpha * progressToDialogStoriesCell * (1f - factorSearch));
@@ -1631,6 +1636,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     containersAlpha = 1f - progressToDialogStoriesCell;
                 } else {
                     containersAlpha = (1f - pHalf);
+                }
+                if (isMiuixHome() && hasStories && dialogStoriesCell.getCollapsedProgress() <= 0f) {
+                    containersAlpha = 1f - MathUtils.clamp(p / dialogStoriesCell.K, 0f, 1f);
                 }
             }
             actionBar.setTranslationY(0);
@@ -3453,13 +3461,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
                 SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.AppName));
                 ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                if (org.telegram.messenger.BuildConfig.MIUIX_UI && initialDialogsType == DIALOGS_TYPE_DEFAULT
-                        && !onlySelect && isMainDialogList() && !inPreviewMode) {
+                if (isMiuixHome()) {
                     String chats = getString(R.string.MainTabsChats);
                     actionBar.setTitle(chats, statusDrawable);
-                    actionBar.setMiuixTitle(chats, () -> searching || searchAnimationProgress != 0 || hasStories
+                    actionBar.setMiuixTitle(chats, () -> searching || searchAnimationProgress != 0
                             || inPreviewMode || progressToActionMode != 0 || getRightSlidingProgress() != 0
                             || statusDrawable == null || statusDrawable.getDrawable() != null);
+                    actionBar.setMiuixExpansion(com.vgram.app.ui.HomeLayout.expansion(Math.round(scrollYOffset), dp(SEARCH_FIELD_HEIGHT)));
                 } else {
                     actionBar.setTitle(ssb, statusDrawable);
                 }
@@ -4015,7 +4023,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             viewPage.addView(viewPage.progressView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
 
             viewPage.listView = new DialogsRecyclerView(context, viewPage);
-            if (org.telegram.messenger.BuildConfig.MIUIX_UI && hasMainTabs && !onlySelect && folderId == 0 && communityId == 0 && initialDialogsType == DIALOGS_TYPE_DEFAULT) {
+            if (isMiuixHome()) {
                 ThemeBind.backgroundColor(viewPage.listView, Theme.key_windowBackgroundGray, getResourceProvider());
             }
             glassEngine.addScrolledView(viewPage.listView);
@@ -5097,11 +5105,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         if (filterTabsView != null) {
-            BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(filterTabsView, BlurredBackgroundProviderImpl.topPanelTabs(resourceProvider));
-            filterTabsViewBackground.setRadius(dp(18));
-            filterTabsViewBackground.setPadding(dp(6.666f));
+            if (isMiuixHome()) {
+                filterTabsView.setHomeStyle();
+            } else {
+                BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(filterTabsView, BlurredBackgroundProviderImpl.topPanelTabs(resourceProvider));
+                filterTabsViewBackground.setRadius(dp(18));
+                filterTabsViewBackground.setPadding(dp(6.666f));
+                filterTabsView.setBlurredBackground(filterTabsViewBackground);
+            }
             filterTabsView.setPadding(0, dp(7), 0, dp(7));
-            filterTabsView.setBlurredBackground(filterTabsViewBackground);
             filterTabsView.setOnUnreadOnlyBannerListeners(() -> {
                 getMessagesController().setFilterUnreadOnly(getUnreadOnlyBannerFilter(), false);
             }, () -> {
@@ -5119,7 +5131,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         if (fragmentSearchField != null) {
-            fragmentSearchField.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(fragmentSearchField, BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
+            if (isMiuixHome()) {
+                fragmentSearchField.setHomeStyle();
+            } else {
+                fragmentSearchField.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(fragmentSearchField, BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
+            }
         }
 
         dialogStoriesCell = new DialogStoriesCell(context, this, currentAccount, isArchive() ? DialogStoriesCell.TYPE_ARCHIVE : DialogStoriesCell.TYPE_DIALOGS) {
@@ -5297,7 +5313,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             contentView.addView(animatedStatusView, LayoutHelper.createFrame(20, 20, Gravity.LEFT | Gravity.TOP));
         }
         if (fragmentSearchField != null) {
-            contentView.addView(fragmentSearchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP, 7, -2, 7, 0));
+            int margin = isMiuixHome() ? 8 : 7;
+            contentView.addView(fragmentSearchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP, margin, -2, margin, 0));
         }
 
 
@@ -5306,7 +5323,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         undoView[1] = null;
 
         if (hasMainTabs) {
-            actionBar.getTitlesContainer().setTranslationX(dp(4));
+            actionBar.getTitlesContainer().setTranslationX(isMiuixHome() ? 0 : dp(4));
             ThemeBind.actionBarTitleColor(actionBar, Theme.key_telegram_color_dialogsLogo, getResourceProvider());
         }
 
@@ -8964,6 +8981,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         scrollYOffset = value;
+        if (isMiuixHome() && actionBar != null) {
+            actionBar.setMiuixExpansion(com.vgram.app.ui.HomeLayout.expansion(Math.round(value), dp(SEARCH_FIELD_HEIGHT)));
+        }
         if (topBulletin != null) {
             topBulletin.updatePosition();
         }
