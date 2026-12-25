@@ -1,5 +1,7 @@
 package org.telegram.ui;
 
+import com.vgram.app.ui.HomeLayout;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 import static org.telegram.messenger.LocaleController.getString;
@@ -101,7 +103,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
      * when it doesn't. The app starts at Chats either way ({@link #getStartPosition}).
      */
     private int positionChats() {
-        return newsTabShown ? 1 : 0;
+        return HomeLayout.chatsPosition(newsTabShown);
     }
     private int positionNewsOrContacts() {
         return newsTabShown ? 0 : 1;
@@ -150,13 +152,42 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private UpdateLayoutWrapper updateLayoutWrapper;
     private FrameLayout tabsViewWrapper;
+    static final String NAVIGATION_STYLE = "vgram.navigationStyle";
+    private boolean floatingNavigation;
+    private android.graphics.drawable.GradientDrawable navigationSurface;
+
+    static boolean prefersFloating() {
+        try {
+            return HomeLayout.floating(MessagesController.getGlobalMainSettings().getString(NAVIGATION_STYLE, null));
+        } catch (ClassCastException invalidPreference) {
+            return false;
+        }
+    }
+
+    private void applyNavigationStyle() {
+        if (!BuildConfig.MIUIX_UI || tabsViewWrapper == null) return;
+        boolean floating = prefersFloating();
+        if (navigationSurface != null && tabsView.getBackground() == navigationSurface && floating == floatingNavigation) return;
+        floatingNavigation = floating;
+        navigationSurface = new android.graphics.drawable.GradientDrawable();
+        navigationSurface.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        navigationSurface.setCornerRadius(floating ? dp(32) : 0);
+        tabsView.setBackground(navigationSurface);
+        tabsView.setElevation(floating ? dp(4) : 0);
+        tabsView.setHomeNavigation(floating);
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) tabsView.getLayoutParams();
+        params.height = dp(HomeLayout.BAR_HEIGHT);
+        params.bottomMargin = dp(HomeLayout.barBottom(HomeLayout.BAR_HEIGHT, 0, floating)) - params.height;
+        tabsView.setLayoutParams(params);
+        checkUi_tabsPosition();
+    }
     private MainTabsLayout tabsView;
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
 
     public MainTabsActivity() {
         super();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (!BuildConfig.MIUIX_UI && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             iBlur3SourceTabGlass = createTabSource(false);
             iBlur3SourceTabFrosted = createTabSource(true);
         } else {
@@ -173,7 +204,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         Bulletin.Delegate delegate = new Bulletin.Delegate() {
             @Override
             public int getBottomOffset(int tag) {
-                return navigationBarHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT + DialogsActivity.MAIN_TABS_MARGIN);
+                return navigationBarHeight + dp(HomeLayout.barBottom(HomeLayout.BAR_HEIGHT, 0, floatingNavigation));
             }
         };
 
@@ -327,6 +358,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     public void onResume() {
         super.onResume();
+        applyNavigationStyle();
         blur3_updateColors();
         checkContactsTabBadge();
         checkUnreadCount(true);
@@ -394,6 +426,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         for (final int index : TABS_ORDER) {
             final GlassTabView view = tabs[index];
+            if (BuildConfig.MIUIX_UI) view.setHomeTab();
 
             tabs[index].setOnClickListener(v -> {
                 if (viewPager.isManualScrolling() || viewPager.isTouch()) {
@@ -425,17 +458,18 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         final ViewPositionWatcher viewPositionWatcher = new ViewPositionWatcher(contentView);
 
-        BlurredBackgroundDrawableViewFactory iBlur3FactoryGlass = new BlurredBackgroundDrawableViewFactory(
-            iBlur3SourceTabGlass != null ? iBlur3SourceTabGlass : iBlur3SourceColor,
-            iBlur3SourceTabFrosted != null ? iBlur3SourceTabFrosted : iBlur3SourceColor,
-            iBlur3SourceColor);
-        iBlur3FactoryGlass.setSourceRootView(viewPositionWatcher, contentView);
-        iBlur3FactoryGlass.setLiquidGlassEffectAllowed(true);
-
-        tabsViewBackground = iBlur3FactoryGlass.create(tabsView, BlurredBackgroundProviderImpl.mainTabs(resourceProvider));
-        tabsViewBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
-        tabsViewBackground.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN - 0.334f));
-        tabsView.setBackground(tabsViewBackground);
+        if (!BuildConfig.MIUIX_UI) {
+            BlurredBackgroundDrawableViewFactory iBlur3FactoryGlass = new BlurredBackgroundDrawableViewFactory(
+                iBlur3SourceTabGlass != null ? iBlur3SourceTabGlass : iBlur3SourceColor,
+                iBlur3SourceTabFrosted != null ? iBlur3SourceTabFrosted : iBlur3SourceColor,
+                iBlur3SourceColor);
+            iBlur3FactoryGlass.setSourceRootView(viewPositionWatcher, contentView);
+            iBlur3FactoryGlass.setLiquidGlassEffectAllowed(true);
+            tabsViewBackground = iBlur3FactoryGlass.create(tabsView, BlurredBackgroundProviderImpl.mainTabs(resourceProvider));
+            tabsViewBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
+            tabsViewBackground.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN - 0.334f));
+            tabsView.setBackground(tabsViewBackground);
+        }
 
         BlurredBackgroundDrawableViewFactory iBlur3FactoryFade = new BlurredBackgroundDrawableViewFactory(iBlur3SourceColor);
         iBlur3FactoryFade.setSourceRootView(viewPositionWatcher, contentView);
@@ -451,9 +485,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsViewWrapper.setOnClickListener(v -> {});
         tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         tabsViewWrapper.setClipToPadding(false);
+        tabsViewWrapper.setClipChildren(false);
         contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
 
         updateLayoutWrapper = new UpdateLayoutWrapper(context);
+        applyNavigationStyle();
         contentView.addView(updateLayoutWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
 
         updateLayout = ApplicationLoader.applicationLoaderInstance.takeUpdateLayout(getParentActivity(), updateLayoutWrapper);
@@ -1098,7 +1134,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     /** News or Contacts, Calls or Settings: the tabs and their pages follow the news_feed app config and the user's Calls tab setting. */
     private void checkOptionalTabs() {
         final boolean news = getMessagesController().newsFeedAllowed();
-        final boolean calls = getMessagesController().callsTabShown();
+        final boolean calls = HomeLayout.callsVisible(news, getUserConfig().showCallsTab);
         final boolean newsChanged = news != newsTabShown, callsChanged = calls != callsTabShown;
         if (!newsChanged && !callsChanged) {
             return;
@@ -1257,8 +1293,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final float scale = lerp(0.85f, 1f, factor);
 
         tabsViewWrapper.setTranslationY(lerp(hiddenY, normalY, factor));
-        tabsView.setClickable(factor > 1);
-        tabsView.setEnabled(factor > 1);
+        tabsView.setClickable(factor >= 1);
+        tabsView.setEnabled(factor >= 1);
+        if (BuildConfig.MIUIX_UI) {
+            tabsViewWrapper.setClickable(factor > 0 && !floatingNavigation);
+            tabsViewWrapper.setBackgroundColor(floatingNavigation ? 0 : Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhite), factor));
+        }
         tabsView.setAlpha(factor);
         tabsView.setVisibility(factor > 0 ? View.VISIBLE : View.GONE);
     }
@@ -1433,6 +1473,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private void blur3_updateColors() {
         blur3_updateFadeColors();
+        if (navigationSurface != null && updateLayoutWrapper != null) {
+            navigationSurface.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            checkUi_tabsPosition();
+        }
         if (tabsViewBackground != null) {
             tabsViewBackground.updateColors();
         }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="VgramNavigation">Gaya navigasi</string>
+    <string name="VgramFixed">Tetap</string>
+    <string name="VgramFloating">Mengambang</string>
+    <string name="VgramPinned">Disematkan</string>
+    <string name="VgramRecent">Terbaru</string>
+</resources>

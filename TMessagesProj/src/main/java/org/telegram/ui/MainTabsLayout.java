@@ -58,6 +58,14 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private static final int[] PASS_PADDINGS_DP = {16, 8, 4};
 
     private int maxWidthPx;
+    private boolean homeNavigation, floating;
+
+    public void setHomeNavigation(boolean floating) {
+        homeNavigation = true;
+        this.floating = floating;
+        setPadding(0, dp(6), 0, dp(6));
+        requestLayout();
+    }
 
     public void setMaxWidth(int maxWidthPx) {
         if (this.maxWidthPx != maxWidthPx) {
@@ -72,7 +80,9 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         final int height = MeasureSpec.getSize(heightMeasureSpec);
         final int tabHeight = height - getPaddingTop() - getPaddingBottom();
 
-        if (maxWidthPx > 0 && width > maxWidthPx) {
+        if (homeNavigation) {
+            width = com.vgram.app.ui.HomeLayout.barWidth(width, floating, dp(320));
+        } else if (maxWidthPx > 0 && width > maxWidthPx) {
             width = maxWidthPx;
         }
 
@@ -143,13 +153,14 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             }
         }
 
+        int visibleIndex = 0;
         int l = 0;
         for (int a = 0, N = getChildCount(); a < N; a++) {
             if (!isViewVisible(getChildAt(a))) {
                 continue;
             }
 
-            tabsWidth[a] = Math.round(tabsTextWidthWithMargin[a]);
+            tabsWidth[a] = homeNavigation ? (++visibleIndex * maxTotalWidthForTabs / visibleChildCount) - l : Math.round(tabsTextWidthWithMargin[a]);
             tabsLeftPos[a] = l;
             l += tabsWidth[a];
         }

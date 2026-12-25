@@ -2,6 +2,11 @@
 <resources>
     <string name="AppName">VGram</string>
     <string name="AppNameBeta">VGram Beta</string>
+    <string name="VgramNavigation">Navigation style</string>
+    <string name="VgramFixed">Fixed</string>
+    <string name="VgramFloating">Floating</string>
+    <string name="VgramPinned">Pinned</string>
+    <string name="VgramRecent">Recent</string>
     <string name="MiuixDescription">Unofficial client using the Telegram API</string>
     <string name="LanguageName">English</string>
     <string name="English">English</string>

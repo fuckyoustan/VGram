@@ -208,6 +208,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
     private int bubbleRadiusInfoRow;
     private int chatListHeaderRow;
     private int chatListRow;
+    private int navigationStyleRow;
     private int chatListInfoRow;
     private int themeListRow;
     private int themeListRow2;
@@ -672,6 +673,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
         bubbleRadiusInfoRow = -1;
         chatListHeaderRow = -1;
         chatListRow = -1;
+        navigationStyleRow = -1;
         chatListInfoRow = -1;
         pauseOnRecordRow = -1;
         pauseOnMediaRow = -1;
@@ -777,6 +779,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
 
             chatListHeaderRow = rowCount++;
             chatListRow = rowCount++;
+            if (org.telegram.messenger.BuildConfig.MIUIX_UI) navigationStyleRow = rowCount++;
             chatListInfoRow = rowCount++;
 
             appIconHeaderRow = rowCount++;
@@ -1273,6 +1276,28 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(SharedConfig.pauseMusicOnMedia);
                 }
+            } else if (position == navigationStyleRow) {
+                LinearLayout choices = new LinearLayout(context);
+                choices.setOrientation(LinearLayout.VERTICAL);
+                AlertDialog dialog = new AlertDialog.Builder(context)
+                        .setTitle(getString(R.string.VgramNavigation))
+                        .setView(choices)
+                        .setNegativeButton(getString(R.string.Cancel), null).create();
+                boolean current = MainTabsActivity.prefersFloating();
+                for (boolean floating : new boolean[]{false, true}) {
+                    RadioColorCell cell = new RadioColorCell(context);
+                    cell.setCheckColor(Theme.getColor(Theme.key_radioBackground), Theme.getColor(Theme.key_dialogRadioBackgroundChecked));
+                    cell.setTextAndValue(getString(floating ? R.string.VgramFloating : R.string.VgramFixed), floating == current);
+                    cell.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), Theme.RIPPLE_MASK_ALL));
+                    cell.setFocusable(true);
+                    cell.setOnClickListener(v -> {
+                        MessagesController.getGlobalMainSettings().edit().putString(MainTabsActivity.NAVIGATION_STYLE, floating ? "floating" : "fixed").apply();
+                        listAdapter.notifyItemChanged(navigationStyleRow);
+                        dialog.dismiss();
+                    });
+                    choices.addView(cell);
+                }
+                showDialog(dialog);
             } else if (position == distanceRow) {
                 if (getParentActivity() == null) {
                     return;
@@ -2577,7 +2602,9 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             switch (holder.getItemViewType()) {
                 case TYPE_TEXT_SETTING: {
                     TextSettingsCell cell = (TextSettingsCell) holder.itemView;
-                    if (position == nightThemeRow) {
+                    if (position == navigationStyleRow) {
+                        cell.setTextAndValue(getString(R.string.VgramNavigation), getString(MainTabsActivity.prefersFloating() ? R.string.VgramFloating : R.string.VgramFixed), false);
+                    } else if (position == nightThemeRow) {
                         if (Theme.selectedAutoNightType == Theme.AUTO_NIGHT_TYPE_NONE || Theme.getCurrentNightTheme() == null) {
                             cell.setTextAndValue(getString(R.string.AutoNightTheme), getString(R.string.AutoNightThemeOff), false);
                         } else {
@@ -2840,7 +2867,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
 
         @Override
         public int getItemViewType(int position) {
-            if (position == scheduleFromRow || position == distanceRow ||
+            if (position == navigationStyleRow || position == scheduleFromRow || position == distanceRow ||
                     position == scheduleToRow || position == scheduleUpdateLocationRow ||
                     position == contactsReimportRow || position == contactsSortRow ||
                     position == bluetoothScoRow || position == searchEngineRow) {

@@ -133,6 +133,16 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private boolean hasGestureSelectedOverride;
     private float gestureSelectedOverride;
     private boolean skipDrawSelector;
+    private boolean homeTab;
+
+    public void setHomeTab() {
+        homeTab = true;
+        setFocusable(true);
+        setContentDescription(textView.getText());
+        textView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        textView.setIncludeFontPadding(false);
+        updateColorsLottie();
+    }
 
     public void setGestureSelectedOverride(float gestureSelectedOverride, boolean allow) {
         this.gestureSelectedOverride = gestureSelectedOverride;
@@ -151,7 +161,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     protected void dispatchDraw(@NonNull Canvas canvas) {
         final float viewWidth = hasVisualWidth ? visualWidth : getWidth();
         final float selectedFactor = hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
-        if (selectedFactor > 0 && !skipDrawSelector) {
+        if (homeTab && (isFocused() || isPressed())) {
+            paintCounterBackground.setColor(Theme.multAlpha(colorSelected, .16f));
+            canvas.drawRoundRect(0, 0, viewWidth, getHeight(), dp(16), dp(16), paintCounterBackground);
+        } else if (!homeTab && selectedFactor > 0 && !skipDrawSelector) {
             final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor);
 
             paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
@@ -231,10 +244,11 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     }
 
     public void setSelected(boolean selected, boolean animated) {
+        if (homeTab) super.setSelected(selected);
         isSelectedAnimator.setValue(selected, animated);
         checkPlayAnimation(animated);
 
-        textView.setTypeface(selected ? AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD) : AndroidUtilities.bold());
+        textView.setTypeface(selected ? AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD) : homeTab ? android.graphics.Typeface.DEFAULT : AndroidUtilities.bold());
     }
 
     public boolean isTabSelected() {
@@ -266,6 +280,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     @Override
     public void updateColors() {
+        if (homeTab) {
+            updateColorsLottie();
+            return;
+        }
         // every theme frame: applyColors allocates a color filter, so only when a color changed
         if (colorDefault != Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider) ||
             colorSelected != Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider) ||
@@ -282,9 +300,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     }
 
     public void updateColorsLottie() {
-        colorDefault = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
-        colorSelected = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
-        colorSelectedText = Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider);
+        colorDefault = Theme.getColor(homeTab ? Theme.key_windowBackgroundWhiteBlackText : Theme.key_glass_tabUnselected, resourcesProvider);
+        colorSelected = Theme.getColor(homeTab ? Theme.key_windowBackgroundWhiteBlueText : Theme.key_glass_tabSelected, resourcesProvider);
+        colorSelectedText = homeTab ? colorSelected : Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider);
         applyColors();
         invalidate();
     }
@@ -596,15 +614,19 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         if (scaledTextPaint == null) {
             scaledTextPaint = new TextPaint(defaultTextPaint);
         }
-        scaledTextPaint.setTextSize(dp(textSizeDp));
+        scaledTextPaint.setTextSize(labelPixels(textSizeDp));
         return scaledTextPaint.measureText(textView.getText().toString());
+    }
+
+    private float labelPixels(float size) {
+        return homeTab ? TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, getResources().getDisplayMetrics()) : dp(size);
     }
 
     @Override
     public void setTextSizeDp(float textSizeDp) {
-        final float px = dp(textSizeDp);
+        final float px = labelPixels(textSizeDp);
         if (textView.getTextSize() != px) {
-            textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, textSizeDp);
+            textView.setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
             defaultTextPaint.setTextSize(px);
         }
     }
