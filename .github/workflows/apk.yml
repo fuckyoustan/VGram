@@ -2,7 +2,7 @@ name: VGram Android
 
 on:
   push:
-    branches: [main, verify/miuix-home]
+    branches: [main]
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -28,7 +28,7 @@ env:
 
 jobs:
   config:
-    if: github.event_name != 'pull_request' && github.ref != 'refs/heads/verify/miuix-home'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     outputs:
       kind: ${{ steps.route.outputs.kind }}
@@ -79,8 +79,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Periksa integrasi beranda
-        run: python3 -m unittest discover -s tests -p 'test_home.py' -v
       - name: Tes konfigurasi, tema, FCM dan pengiriman
         run: python3 -m unittest discover -s tests -v
       - name: Tes JVM, Rust dan JNI

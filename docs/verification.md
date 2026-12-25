@@ -2,7 +2,13 @@
 
 ## Beranda Chat Miuix
 
-`HomeLayoutTest` mencakup preferensi kosong atau rusak, lebar 320 dan 600 dp, inset 0 dan 24 dp, tab opsional, batas kelompok dan progres gulir. `test_home.py` memeriksa label bawaan dan Indonesia serta pemakaian kebijakan kelompok dan gulir oleh host Java. Keduanya berjalan di GitHub Actions. Pemeriksaan kode dan kompilasi belum membuktikan tampilan pada perangkat.
+Di GitHub Actions, `HomeLayoutTest` menguji preferensi kosong atau rusak, lebar 320 dan 600 dp, inset 0 dan 24 dp, tab opsional, batas kelompok dan progres gulir. `PaletteTest` menghitung kontras teks pada tema Miuix siang dan malam. `test_home.py` memeriksa label bawaan dan Indonesia, ukuran sasaran sentuh, ruang label dan pemakaian margin judul saat kode Java memulihkan posisi gulir. Pemeriksaan sumber dan dimensi ini belum membuktikan tampilan pada perangkat.
+
+[Verifikasi awal](https://github.com/fuckyoustan/VGram/actions/runs/51793928912) lulus pada `74cabc766`. [Pemeriksaan tambahan](https://github.com/fuckyoustan/VGram/actions/runs/51795330010) mendeteksi dua jalur pemulihan posisi yang melewatkan margin judul serta ukuran yang perlu disesuaikan. [Perbaikan `02452a611`](https://github.com/fuckyoustan/VGram/actions/runs/51795832199) lulus dengan tinggi area folder 50 dp, sasaran 48 dp dan ruang 30 dp untuk label navigasi.
+
+Setelah tinjauan independen, [lima pemeriksaan integrasi baru](https://github.com/fuckyoustan/VGram/actions/runs/51796934774) gagal pada `4f553cf1f`. Pemeriksaan ini mencakup pergantian judul Stories, posisi pratinjau forum, tombol dan latar pencarian, judul kelompok saat transisi, serta keterangan lencana. Tes JVM juga memeriksa perubahan arah gulir dan posisi pratinjau berdasarkan tinggi teks yang terukur.
+
+[Verifikasi `bcdaa114f`](https://github.com/fuckyoustan/VGram/actions/runs/51797886197) lulus setelah perbaikan keenam temuan. Job `verify` mencakup pemeriksaan integrasi, tes Miuix, kompilasi Java Telegram dan pemeriksaan urutan tugas JNI.
 
 | Pemeriksaan perangkat yang masih diperlukan | Hasil yang diharapkan |
 | --- | --- |
@@ -11,8 +17,14 @@
 | Tanpa sematan, semua disematkan, campuran, sematan berbeda per folder | Satu judul per kelompok berisi chat. Seret, lepas sematan dan arsipkan tanpa memindahkan baris layanan ke kelompok. |
 | Stories terbuka, tertutup, milik sendiri atau kosong | Satu judul saat menggulir. Aksi status, koneksi, pencarian, tulis dan pilih banyak tetap tersedia pada mode yang sesuai. |
 | Kedua gaya navigasi, gestur dan tiga tombol, layar 320 dp hingga tablet | Chat terakhir dan tombol tulis dapat dijangkau, termasuk saat pembaruan aplikasi tersedia. |
+| Baris pertama setiap kelompok tepat di tepi atas | Terima pesan, pindah folder, buka kembali daftar dan ubah posisi sematan. Judul tidak berulang dan daftar tidak bergeser sebesar tinggi judul. |
+| Teks 200%, bahasa RTL, keyboard fisik, TalkBack, animasi nonaktif | Periksa nama panjang, ikon status, label navigasi dan folder. Fokus terlihat, tujuan terbaca dan aksi bisa dijalankan tanpa sentuhan. |
+| Balik arah saat menutup Stories, lalu lepaskan jari | Judul Chat kembali tanpa bertumpuk dengan judul Stories. |
+| Buka dan tutup forum dengan dan tanpa label pada skala teks 200% | Judul kelompok tetap terlihat saat transisi. Topik, pratinjau dan gambar kecil tidak bertumpuk. |
+| Pencarian biasa, filter aktif dan seleksi hasil | Latar pencarian tetap terlihat. TalkBack membacakan aksi tombol 48 dp sesuai keadaan: tutup pencarian, hapus filter atau akhiri seleksi. |
+| TalkBack pada tab Chat dan Kontak | Jumlah chat yang belum dibaca dan kebutuhan izin kontak terdengar saat relevan. Keterangan hilang setelah dibaca atau izin diberikan. |
 
-Judul besar menunjukkan halaman aktif dan mengecil agar ada ruang saat membaca. Jarak antarbagian memisahkan sematan tanpa menambah indeks chat. Permukaan terang atau gelap mengikuti tema pengguna. Garis bawah menunjukkan folder aktif. Bayangan tipis hanya membedakan bilah mengambang dari konten di bawahnya.
+Judul besar menunjukkan halaman aktif dan mengecil agar ada ruang saat membaca. Jarak antarbagian memisahkan sematan tanpa menambah indeks chat. Permukaan terang atau gelap mengikuti tema pengguna. Garis bawah menunjukkan folder aktif. Bayangan tipis membedakan bilah mengambang dari konten di bawahnya. Kedua gaya memakai kembali ikon, lencana dan pager Telegram agar tujuan, penghitung dan gestur mengikuti akun. Ruang bawah konten tetap 72 dp untuk kedua gaya sehingga perubahan gaya tidak menggeser daftar. Pada gaya Tetap, 8 dp tersisa di atas bilah.
 
 ## Tema dan percakapan
 
