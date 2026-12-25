@@ -3450,7 +3450,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     String chats = getString(R.string.MainTabsChats);
                     actionBar.setTitle(chats, statusDrawable);
                     actionBar.setMiuixTitle(chats, () -> searching || searchAnimationProgress != 0 || hasStories
-                            || inPreviewMode || progressToActionMode != 0 || rightSlidingProgress != 0
+                            || inPreviewMode || progressToActionMode != 0 || getRightSlidingProgress() != 0
                             || statusDrawable == null || statusDrawable.getDrawable() != null);
                 } else {
                     actionBar.setTitle(ssb, statusDrawable);

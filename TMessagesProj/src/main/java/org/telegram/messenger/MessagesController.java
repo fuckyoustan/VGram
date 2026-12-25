@@ -362,7 +362,7 @@ public class MessagesController extends BaseController implements NotificationCe
     public boolean firstGettingTask;
     public boolean registeringForPush;
     private int pushRequest;
-    private long lastPushRegisterSendTime;
+    private volatile long lastPushRegisterSendTime;
     private boolean resetingDialogs;
     private TLRPC.TL_messages_peerDialogs resetDialogsPinned;
     private TLRPC.messages_Dialogs resetDialogsAll;
@@ -8950,7 +8950,7 @@ public class MessagesController extends BaseController implements NotificationCe
             lastPasswordCheckTime = currentTime;
         }
         if (lastPushRegisterSendTime != 0 && Math.abs(SystemClock.elapsedRealtime() - lastPushRegisterSendTime) >= 3 * 60 * 60 * 1000) {
-            PushListenerController.sendRegistrationToServer(SharedConfig.pushType, SharedConfig.pushString);
+            refreshPushRegistration();
         }
         getLocationController().update();
         checkPromoInfoInternal(false);
@@ -14297,10 +14297,11 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void unregistedPush() {
-        if (getUserConfig().registeredForPush && !TextUtils.isEmpty(SharedConfig.pushString)) {
+        PushRegistration confirmed = getUserConfig().confirmedPush;
+        if (!confirmed.token.isEmpty()) {
             TL_account.unregisterDevice req = new TL_account.unregisterDevice();
-            req.token = SharedConfig.pushString;
-            req.token_type = SharedConfig.pushType;
+            req.token = confirmed.token;
+            req.token_type = confirmed.provider;
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                 UserConfig userConfig = UserConfig.getInstance(a);
                 if (a != currentAccount && userConfig.isClientActivated()) {
@@ -14374,12 +14375,27 @@ public class MessagesController extends BaseController implements NotificationCe
         getContactsController().deleteUnknownAppAccounts();
     }
 
+    public void refreshPushRegistration() {
+        long owner = getUserConfig().getClientUserId();
+        AndroidUtilities.runOnUIThread(() -> {
+            if (owner != 0 && owner == getUserConfig().getClientUserId()) {
+                registerForPush(SharedConfig.pushType, SharedConfig.pushString, true);
+            }
+        });
+    }
+
     public void registerForPush(@PushListenerController.PushType int pushType, String regid) {
+        registerForPush(pushType, regid, false);
+    }
+
+    private void registerForPush(@PushListenerController.PushType int pushType, String regid, boolean refresh) {
         if (pushType == PushListenerController.PUSH_TYPE_FIREBASE && !ApplicationLoader.isFirebaseActive()) return;
         if (TextUtils.isEmpty(regid) || registeringForPush || getUserConfig().getClientUserId() == 0) {
             return;
         }
-        if (getUserConfig().registeredForPush && regid.equals(SharedConfig.pushString)) {
+        if (!getUserConfig().confirmedPush.needsRequest(pushType, regid, refresh)) {
+            PushHealth.INSTANCE.record(currentAccount, PushHealth.Event.REGISTERED, System.currentTimeMillis());
+            if (lastPushRegisterSendTime == 0) lastPushRegisterSendTime = SystemClock.elapsedRealtime();
             return;
         }
         registeringForPush = true;
@@ -14408,15 +14424,17 @@ public class MessagesController extends BaseController implements NotificationCe
             if (request != pushRequest) return;
             registeringForPush = false;
             if (owner != getUserConfig().getClientUserId()) return;
+            boolean registered = response instanceof TLRPC.TL_boolTrue;
+            if (registered) {
+                getUserConfig().confirmedPush = new PushRegistration(pushType, regid);
+                getUserConfig().saveConfig(false);
+            }
             if (!regid.equals(SharedConfig.pushString) || pushType != SharedConfig.pushType) {
                 registerForPush(SharedConfig.pushType, SharedConfig.pushString);
                 return;
             }
-            boolean registered = response instanceof TLRPC.TL_boolTrue;
             PushHealth.INSTANCE.record(currentAccount, registered ? PushHealth.Event.REGISTERED : PushHealth.Event.REJECTED,
                     System.currentTimeMillis());
-            getUserConfig().registeredForPush = registered;
-            getUserConfig().saveConfig(false);
         }));
     }
 

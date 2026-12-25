@@ -32,14 +32,17 @@ Jalankan dari akar repositori dengan JDK 21 dan Python 3:
 
 ```sh
 python -m unittest discover -s tests
-javac -d build/test TMessagesProj/src/main/java/org/telegram/messenger/PushHealth.java tests/PushHealthTest.java
+javac -d build/test TMessagesProj/src/main/java/org/telegram/messenger/PushHealth.java TMessagesProj/src/main/java/org/telegram/messenger/PushRegistration.java tests/PushHealthTest.java tests/PushRegistrationTest.java
 java -ea -cp build/test PushHealthTest
+java -ea -cp build/test org.telegram.messenger.PushRegistrationTest
 cargo test --locked --manifest-path rust/Cargo.toml
 ```
 
 Hasil lokal: pustaka UI debug dan tiga tes Kotlin lulus. Tes Rust dan JVM memeriksa pencocokan, hasil lama, fallback dan JNI. `llvm-nm` menemukan ekspor `LocalNameFilter_nativeMatch` untuk arm64-v8a, armeabi-v7a, x86 dan x86_64. Tes JVM `PushHealthTest` memeriksa status per akun, pergantian permintaan token dan izin. Pemeriksaan Python atas sumber mendeteksi pola log sensitif dan perubahan jalur listener. Pengujian tersebut belum membuktikan pengiriman dari server.
 
 `PushHealth.INSTANCE` menyimpan status sementara selama proses berjalan. Periksa `available()`, `permitted()`, `token()`, `registration(account)` dan `lastPush(account)` di debugger. Izin diperbarui saat inisialisasi dan penerimaan pesan. `READY` berarti Firebase menyediakan token. `REGISTERED` berarti Telegram mengonfirmasi pendaftaran akun. `lastPush` berubah saat payload FCM dikenali untuk akun aktif, termasuk saat chat dibisukan. Jangan merekam token, isi pesan, identitas akun atau kunci di hasil pengujian.
+
+`PushRegistrationTest` memeriksa keputusan pendaftaran saat token atau penyedia berubah, saat callback diulang, dan saat penyegaran berkala. `UserConfig` menyimpan pasangan token dan penyedia terakhir yang dikonfirmasi di preferensi privat tiap akun untuk pembatalan saat logout. `PushHealth` hanya melaporkan hasil upaya terakhir. Jika izin notifikasi diubah, status izin di debugger dapat tertinggal hingga pemeriksaan berikutnya.
 
 **Rilis ditahan.** Konfigurasi pengembang untuk Telegram dan Firebase belum tersedia, ADB tidak mendeteksi perangkat. Periksa manifest gabungan, paket dan sumber daya Firebase setelah APK tersedia. Lakukan uji berikut menggunakan dua akun uji dengan persetujuan pemilik dan pengirim Telegram yang terverifikasi:
 

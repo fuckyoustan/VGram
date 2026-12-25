@@ -6916,13 +6916,13 @@ public class Theme {
     public static TLRPC.BaseTheme getBaseThemeByKey(String key) {
         if ("Blue".equals(key)) {
             return new TLRPC.TL_baseThemeClassic();
-        } else if ("Day".equals(key)) {
+        } else if ("Day".equals(key) || "Miuix Day".equals(key)) {
             return new TLRPC.TL_baseThemeDay();
         } else if ("Dark Blue".equals(key)) {
             return new TLRPC.TL_baseThemeTinted();
         } else if ("Arctic Blue".equals(key)) {
             return new TLRPC.TL_baseThemeArctic();
-        } else if ("Night".equals(key)) {
+        } else if ("Night".equals(key) || "Miuix Night".equals(key)) {
             return new TLRPC.TL_baseThemeNight();
         }
         return null;

@@ -1210,7 +1210,7 @@ public class NotificationsController extends BaseController implements Notificat
                     did = 0;
                 }
                 SparseArray<MessageObject> sparseArray = pushMessagesDict.get(did);
-                MessageObject oldMessageObject = sparseArray != null ? sparseArray.get(mid) : null;
+                MessageObject oldMessageObject = mid != 0 && sparseArray != null ? sparseArray.get(mid) : null;
                 if (oldMessageObject == null && messageObject.messageOwner.random_id != 0) {
                     oldMessageObject = fcmRandomMessagesDict.get(messageObject.messageOwner.random_id);
                     if (oldMessageObject != null) {
@@ -1219,22 +1219,28 @@ public class NotificationsController extends BaseController implements Notificat
                 }
                 if (oldMessageObject != null) {
                     if (oldMessageObject.isFcmMessage()) {
-                        if (sparseArray == null) {
-                            sparseArray = new SparseArray<>();
-                            pushMessagesDict.put(did, sparseArray);
+                        if (mid != 0) {
+                            if (sparseArray == null) {
+                                sparseArray = new SparseArray<>();
+                                pushMessagesDict.put(did, sparseArray);
+                            }
+                            sparseArray.put(mid, messageObject);
+                        } else if (randomId != 0) {
+                            fcmRandomMessagesDict.put(randomId, messageObject);
                         }
-                        sparseArray.put(mid, messageObject);
                         int idxOld = pushMessages.indexOf(oldMessageObject);
                         if (idxOld >= 0) {
                             pushMessages.set(idxOld, messageObject);
-                            popup = addToPopupMessages(popupArrayAdd, messageObject, dialogId, isChannel, preferences);
+                            if (!isFcm) {
+                                popup = addToPopupMessages(popupArrayAdd, messageObject, dialogId, isChannel, preferences);
+                            }
                         }
                         if (isFcm && (edited = messageObject.localEdit)) {
                             getMessagesStorage().putPushMessage(messageObject);
                         }
                     }
                     if (BuildVars.LOGS_ENABLED) {
-                        FileLog.d("skipped message because old message with same dialog and message ids exist: did=" + did + ", mid="+mid);
+                        FileLog.d("Skipped duplicate notification");
                     }
                     continue;
                 }
@@ -1255,7 +1261,7 @@ public class NotificationsController extends BaseController implements Notificat
                         playInChatSound();
                     }
                     if (BuildVars.LOGS_ENABLED) {
-                        FileLog.d("skipped message because chat is already opened (openedDialogId = " + openedDialogId + ")");
+                        FileLog.d("Skipped notification for open chat");
                     }
                     continue;
                 }
@@ -1282,12 +1288,6 @@ public class NotificationsController extends BaseController implements Notificat
                     int notifyOverride = getNotifyOverride(preferences, dialogId, topicId);
                     if (notifyOverride == -1) {
                         value = isGlobalNotificationsEnabled(dialogId, isChannel, messageObject.isReactionPush, messageObject.isStoryReactionPush);
-                        if (BuildVars.LOGS_ENABLED) {
-                            FileLog.d("NotificationsController: process new messages, isGlobalNotificationsEnabled("+dialogId+", "+isChannel+", "+messageObject.isReactionPush+", "+messageObject.isStoryReactionPush+") = " + value);
-                        }
-                        /*if (BuildVars.DEBUG_PRIVATE_VERSION && BuildVars.LOGS_ENABLED) {
-                            FileLog.d("global notify settings for " + dialog_id + " = " + value);
-                        }*/
                     } else {
                         value = notifyOverride != 2;
                     }
@@ -1295,9 +1295,6 @@ public class NotificationsController extends BaseController implements Notificat
                     settingsCache.put(dialogId, value);
                 }
 
-                if (BuildVars.LOGS_ENABLED) {
-                    FileLog.d("NotificationsController: process new messages, value is " + value + " ("+dialogId+", "+isChannel+", "+messageObject.isReactionPush+", "+messageObject.isStoryReactionPush+")");
-                }
                 if (value) {
                     if (!isFcm) {
                         popup = addToPopupMessages(popupArrayAdd, messageObject, dialogId, isChannel, preferences);
@@ -3337,9 +3334,6 @@ public class NotificationsController extends BaseController implements Notificat
                 notifyOverride = 2;
             }
         }
-        /*if (BuildVars.LOGS_ENABLED && BuildVars.DEBUG_VERSION) {
-            FileLog.d("notify override for " + dialog_id + " = " + notifyOverride);
-        }*/
         return notifyOverride;
     }
 
@@ -3517,7 +3511,7 @@ public class NotificationsController extends BaseController implements Notificat
                         FileLog.e(e);
                     }
                     if (BuildVars.LOGS_ENABLED) {
-                        FileLog.d("delete channel internal " + channelId);
+                        FileLog.d("Deleted notification channel");
                     }
                 }
             }
@@ -3532,7 +3526,7 @@ public class NotificationsController extends BaseController implements Notificat
                         FileLog.e(e);
                     }
                     if (BuildVars.LOGS_ENABLED) {
-                        FileLog.d("delete channel internal " + channelId);
+                        FileLog.d("Deleted notification channel");
                     }
                 }
             }
@@ -3582,7 +3576,7 @@ public class NotificationsController extends BaseController implements Notificat
                         FileLog.e(e);
                     }
                     if (BuildVars.LOGS_ENABLED) {
-                        FileLog.d("delete channel global internal " + channelId);
+                        FileLog.d("Deleted global notification channel");
                     }
                 }
             }
@@ -3609,7 +3603,7 @@ public class NotificationsController extends BaseController implements Notificat
                         FileLog.e(e);
                     }
                     if (BuildVars.LOGS_ENABLED) {
-                        FileLog.d("delete channel global internal " + channelId);
+                        FileLog.d("Deleted global notification channel");
                     }
                 }
             }
@@ -3943,7 +3937,7 @@ public class NotificationsController extends BaseController implements Notificat
         if (channelId != null) {
             NotificationChannel existingChannel = systemNotificationManager.getNotificationChannel(channelId);
             if (BuildVars.LOGS_ENABLED) {
-                FileLog.d("current channel for " + channelId + " = " + existingChannel);
+                FileLog.d("Channel exists: " + (existingChannel != null));
             }
             if (existingChannel != null) {
                 if (!isSilent && !shouldOverwrite) {
@@ -3969,7 +3963,7 @@ public class NotificationsController extends BaseController implements Notificat
                         newSettings.append("secret");
                     }
                     if (BuildVars.LOGS_ENABLED) {
-                        FileLog.d("current channel settings for " + channelId + " = " + newSettings + " old = " + settings);
+                        FileLog.d("Checking notification channel settings");
                     }
                     newSettingsHash = Utilities.MD5(newSettings.toString());
                     newSettings.setLength(0);
@@ -4108,7 +4102,7 @@ public class NotificationsController extends BaseController implements Notificat
         if (edited && newSettingsHash != null) {
             preferences.edit().putString(key, channelId).putString(key + "_s", newSettingsHash).commit();
             if (BuildVars.LOGS_ENABLED) {
-                FileLog.d("change edited channel " + channelId);
+                FileLog.d("Updating notification channel");
             }
         } else if (shouldOverwrite || newSettingsHash == null || !isInApp || !isDefault) {
             for (int a = 0; a < vibrationPattern.length; a++) {
@@ -4131,7 +4125,7 @@ public class NotificationsController extends BaseController implements Notificat
                     FileLog.e(e);
                 }
                 if (BuildVars.LOGS_ENABLED) {
-                    FileLog.d("delete channel by settings change " + channelId);
+                    FileLog.d("Removing channel after settings change");
                 }
                 channelId = null;
             }
@@ -4168,7 +4162,7 @@ public class NotificationsController extends BaseController implements Notificat
                 notificationChannel.setSound(null, builder.build());
             }
             if (BuildVars.LOGS_ENABLED) {
-                FileLog.d("create new channel " + channelId);
+                FileLog.d("Creating notification channel");
             }
             lastNotificationChannelCreateTime = SystemClock.elapsedRealtime();
             systemNotificationManager.createNotificationChannel(notificationChannel);
@@ -4930,7 +4924,7 @@ public class NotificationsController extends BaseController implements Notificat
             long topicId = MessageObject.getTopicId(currentAccount, messageObject.messageOwner, getMessagesController().isForum(messageObject));
             int dismissDate = preferences.getInt("dismissDate" + dialog_id, 0);
             if (!messageObject.isStoryPush && messageObject.messageOwner.date <= dismissDate) {
-                FileLog.d("showExtraNotifications: dialog " + dialog_id + " is skipped, message date (" + messageObject.messageOwner.date + " <= " + dismissDate + ")");
+                FileLog.d("Skipped dismissed notification");
                 continue;
             }
 
@@ -4938,7 +4932,7 @@ public class NotificationsController extends BaseController implements Notificat
             if (arrayList == null) {
                 arrayList = new ArrayList<>();
                 messagesByDialogs.put(dialog_id, arrayList);
-                FileLog.d("showExtraNotifications: sortedDialogs += " + dialog_id);
+                FileLog.d("Queued dialog notification");
                 sortedDialogs.add(new DialogKey(dialog_id, topicId, false));
             }
             arrayList.add(messageObject);
@@ -4973,7 +4967,7 @@ public class NotificationsController extends BaseController implements Notificat
 
             void call() {
                 if (BuildVars.LOGS_ENABLED) {
-                    FileLog.w("show dialog notification with id " + id + " " + dialogId +  " user=" + user + " chat=" + chat);
+                    FileLog.w("Showing dialog notification");
                 }
                 try {
                     notificationManager.notify(id, notification.build());
@@ -4993,8 +4987,6 @@ public class NotificationsController extends BaseController implements Notificat
 
         long selfUserId = getUserConfig().getClientUserId();
         boolean waitingForPasscode = AndroidUtilities.needShowPasscode() || SharedConfig.isWaitingForPasscodeEnter;
-        boolean passcode = SharedConfig.passcodeHash.length() > 0;
-        FileLog.d("showExtraNotifications: passcode="+passcode+" waitingForPasscode=" + waitingForPasscode + " selfUserId=" + selfUserId + " useSummaryNotification=" + useSummaryNotification);
 
         int maxCount = 7;
         LongSparseArray<Person> personCache = new LongSparseArray<>();
@@ -5012,7 +5004,7 @@ public class NotificationsController extends BaseController implements Notificat
             if (dialogKey.story) {
                 messageObjects = new ArrayList<>();
                 if (storyPushMessages.isEmpty()) {
-                    FileLog.d("showExtraNotifications: ["+dialogKey.dialogId+"] continue; story but storyPushMessages is empty");
+                    FileLog.d("Skipped empty story notification");
                     continue;
                 }
                 dialogId = storyPushMessages.get(0).dialogId;
@@ -5078,7 +5070,7 @@ public class NotificationsController extends BaseController implements Notificat
                             name = lastMessageObject.localName;
                         } else {
                             if (BuildVars.LOGS_ENABLED) {
-                                FileLog.w("not found user to show dialog notification " + dialogId);
+                                FileLog.w("Missing user for notification");
                             }
                             continue;
                         }
@@ -5107,7 +5099,7 @@ public class NotificationsController extends BaseController implements Notificat
                             isChannel = lastMessageObject.localChannel;
                         } else {
                             if (BuildVars.LOGS_ENABLED) {
-                                FileLog.w("not found chat to show dialog notification " + dialogId);
+                                FileLog.w("Missing chat for notification");
                             }
                             continue;
                         }
@@ -5154,14 +5146,14 @@ public class NotificationsController extends BaseController implements Notificat
                     TLRPC.EncryptedChat encryptedChat = getMessagesController().getEncryptedChat(encryptedChatId);
                     if (encryptedChat == null) {
                         if (BuildVars.LOGS_ENABLED) {
-                            FileLog.w("not found secret chat to show dialog notification " + encryptedChatId);
+                            FileLog.w("Missing secret chat for notification");
                         }
                         continue;
                     }
                     user = getMessagesController().getUser(encryptedChat.user_id);
                     if (user == null) {
                         if (BuildVars.LOGS_ENABLED) {
-                            FileLog.w("not found secret chat user to show dialog notification " + encryptedChat.user_id);
+                            FileLog.w("Missing secret chat user for notification");
                         }
                         continue;
                     }
@@ -5314,7 +5306,7 @@ public class NotificationsController extends BaseController implements Notificat
                 if (hidden) {
                     text.append(LocaleController.formatPluralString("StoryNotificationHidden", storiesCount));
                 } else if (names.isEmpty()) {
-                    FileLog.d("showExtraNotifications: ["+dialogId+"] continue; story but names is empty");
+                    FileLog.d("Skipped story notification without names");
                     continue;
                 } else if (names.size() == 1) {
                     if (storiesCount == 1) {
@@ -5347,7 +5339,7 @@ public class NotificationsController extends BaseController implements Notificat
                     final boolean isForum = getMessagesController().isForum(messageObject);
                     final long messageTopicId = MessageObject.getTopicId(currentAccount, messageObject.messageOwner, isForum);
                     if (topicId != messageTopicId) {
-                        FileLog.d("showExtraNotifications: ["+dialogId+"] continue; topic id is not equal: topicId=" + topicId + " messageTopicId=" + messageTopicId + "; selfId=" + getUserConfig().getClientUserId());
+                        FileLog.d("Skipped notification for a different topic");
                         continue;
                     }
                     String message = getShortStringForMessage(messageObject, senderName, preview);
@@ -5362,7 +5354,7 @@ public class NotificationsController extends BaseController implements Notificat
                     }
                     if (message == null) {
                         if (BuildVars.LOGS_ENABLED) {
-                            FileLog.w("message text is null for " + messageObject.getId() + " did = " + messageObject.getDialogId());
+                            FileLog.w("Missing message text for notification");
                         }
                         continue;
                     }
@@ -5609,7 +5601,7 @@ public class NotificationsController extends BaseController implements Notificat
             } else {
                 intent.putExtra("chatId", -dialogId);
             }
-            FileLog.d("show extra notifications chatId " + dialogId + " topicId " + topicId);
+            FileLog.d("Preparing extra notification");
             if (topicId != 0) {
                 intent.putExtra("topicId", topicId);
             }
@@ -5775,7 +5767,7 @@ public class NotificationsController extends BaseController implements Notificat
             if (Build.VERSION.SDK_INT >= 26) {
                 setNotificationChannel(mainNotification, builder, useSummaryNotification);
             }
-            FileLog.d("showExtraNotifications: holders.add " + dialogId);
+            FileLog.d("Prepared extra notification");
             holders.add(new NotificationHolder(internalId, dialogId, dialogKey.story, topicId, name, user, chat, builder));
             wearNotificationsIds.put(dialogId, internalId);
         }
@@ -6188,7 +6180,6 @@ public class NotificationsController extends BaseController implements Notificat
         }
 
         getConnectionsManager().sendRequest(req, (response, error) -> {
-           // FileLog.d("updateServerNotificationsSettings " + dialogId + " " + topicId + " error = " + error);
         });
     }
 

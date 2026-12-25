@@ -378,9 +378,7 @@ public class SessionsActivity extends BaseFragment implements NotificationCenter
                                     if (!userConfig.isClientActivated()) {
                                         continue;
                                     }
-                                    userConfig.registeredForPush = false;
-                                    userConfig.saveConfig(false);
-                                    MessagesController.getInstance(a).registerForPush(SharedConfig.pushType, SharedConfig.pushString);
+                                    MessagesController.getInstance(a).refreshPushRegistration();
                                     ConnectionsManager.getInstance(a).setUserId(userConfig.getClientUserId());
                                 }
                             });
@@ -418,9 +416,7 @@ public class SessionsActivity extends BaseFragment implements NotificationCenter
                                 if (!userConfig.isClientActivated()) {
                                     continue;
                                 }
-                                userConfig.registeredForPush = false;
-                                userConfig.saveConfig(false);
-                                MessagesController.getInstance(a).registerForPush(SharedConfig.pushType, SharedConfig.pushString);
+                                MessagesController.getInstance(a).refreshPushRegistration();
                                 ConnectionsManager.getInstance(a).setUserId(userConfig.getClientUserId());
                             }
                         });

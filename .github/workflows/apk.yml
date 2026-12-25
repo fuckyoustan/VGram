@@ -16,6 +16,16 @@ jobs:
           java-version: '21'
       - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
       - run: python3 -m unittest discover -s tests
+      - name: Test push state and token refresh
+        run: |
+          javac -d build/test TMessagesProj/src/main/java/org/telegram/messenger/{PushHealth,PushRegistration}.java tests/{PushHealth,PushRegistration}Test.java
+          java -ea -cp build/test PushHealthTest
+          java -ea -cp build/test org.telegram.messenger.PushRegistrationTest
+      - run: ./gradlew :miuix-ui:testDebugUnitTest :TMessagesProj:compileDebugJavaWithJavac --max-workers=2
+      - name: Verify Rust is scheduled before JNI packaging
+        run: |
+          ./gradlew -PMIUIX_RUST_SEARCH=true :TMessagesProj:mergeDebugJniLibFolders --dry-run --console=plain > "$RUNNER_TEMP/jni-tasks"
+          awk '$1 == ":TMessagesProj:buildRustSearch" {built=1} $1 == ":TMessagesProj:mergeDebugJniLibFolders" && built {ok=1} END {exit !ok}' "$RUNNER_TEMP/jni-tasks"
       - id: firebase
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}

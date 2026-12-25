@@ -31,7 +31,7 @@ public class UserConfig extends BaseController {
     private final Object sync = new Object();
     private volatile boolean configLoaded;
     private TLRPC.User currentUser;
-    public boolean registeredForPush;
+    volatile PushRegistration confirmedPush = PushRegistration.NONE;
     public int lastSendMessageId = -210000;
     public int lastBroadcastId = -1;
     public int contactsSavedCount;
@@ -146,7 +146,14 @@ public class UserConfig extends BaseController {
                     if (currentAccount == 0) {
                         editor.putInt("selectedAccount", selectedAccount);
                     }
-                    editor.putBoolean("registeredForPush", registeredForPush);
+                    PushRegistration confirmed = confirmedPush;
+                    editor.putBoolean("registeredForPush", !confirmed.token.isEmpty());
+                    if (confirmed.token.isEmpty()) {
+                        editor.remove("confirmedPushType").remove("confirmedPushToken");
+                    } else {
+                        editor.putInt("confirmedPushType", confirmed.provider);
+                        editor.putString("confirmedPushToken", confirmed.token);
+                    }
                     editor.putInt("lastSendMessageId", lastSendMessageId);
                     editor.putInt("contactsSavedCount", contactsSavedCount);
                     editor.putInt("lastBroadcastId", lastBroadcastId);
@@ -298,7 +305,12 @@ public class UserConfig extends BaseController {
             if (currentAccount == 0) {
                 selectedAccount = preferences.getInt("selectedAccount", 0);
             }
-            registeredForPush = preferences.getBoolean("registeredForPush", false);
+            if (preferences.getBoolean("registeredForPush", false)) {
+                String token = preferences.getString("confirmedPushToken", SharedConfig.pushString);
+                if (token != null && !token.isEmpty()) {
+                    confirmedPush = new PushRegistration(preferences.getInt("confirmedPushType", SharedConfig.pushType), token);
+                }
+            }
             lastSendMessageId = preferences.getInt("lastSendMessageId", -210000);
             contactsSavedCount = preferences.getInt("contactsSavedCount", 0);
             lastBroadcastId = preferences.getInt("lastBroadcastId", -1);
@@ -466,7 +478,7 @@ public class UserConfig extends BaseController {
         lastMyLocationShareTime = 0;
         currentUser = null;
         clientUserId = 0;
-        registeredForPush = false;
+        confirmedPush = PushRegistration.NONE;
         contactsSavedCount = 0;
         lastSendMessageId = -210000;
         lastBroadcastId = -1;

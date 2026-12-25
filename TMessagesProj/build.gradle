@@ -127,6 +127,10 @@ dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
 }
 
+abstract class StageRustLibraries extends Sync {
+    @OutputDirectory abstract DirectoryProperty getJniOutput()
+}
+
 def rustSearch = providers.gradleProperty('MIUIX_RUST_SEARCH').getOrElse('false').toBoolean()
 if (rustSearch) {
     def nativeSearch = tasks.register('buildRustSearch', Exec) {
@@ -136,12 +140,19 @@ if (rustSearch) {
         def toolPaths = ['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT',
                          'TEMP', 'TMP', 'TMPDIR', 'LOCALAPPDATA', 'APPDATA', 'PROGRAMFILES', 'PROGRAMFILES(X86)',
                          'ANDROID_HOME', 'ANDROID_SDK_ROOT', 'ANDROID_NDK_HOME', 'ANDROID_NDK_ROOT',
-                         'CARGO_HOME', 'RUSTUP_HOME', 'RUSTUP_TOOLCHAIN', 'LANG', 'LC_ALL']
+                         'CARGO_HOME', 'RUSTUP_HOME', 'RUSTUP_TOOLCHAIN', 'LIBRARY_PATH', 'LANG', 'LC_ALL']
         setEnvironment(System.getenv().findAll { key, value -> key.toUpperCase(Locale.ROOT) in toolPaths })
         commandLine 'cargo', 'ndk', '-t', 'arm64-v8a', '-t', 'armeabi-v7a', '-t', 'x86', '-t', 'x86_64',
                 '--platform', '23', '-o', 'target/jniLibs', 'build', '--locked', '--release'
     }
-    android.sourceSets.main.jniLibs.srcDir(nativeSearch)
+    androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+        def stage = tasks.register("stageRust${variant.name.capitalize()}", StageRustLibraries) {
+            from(nativeSearch)
+            include '*/libmiuix_search.so'
+            into(jniOutput)
+        }
+        variant.sources.jniLibs.addGeneratedSourceDirectory(stage, { task -> task.jniOutput })
+    }
 }
 
 android {

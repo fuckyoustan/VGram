@@ -62,8 +62,6 @@ public class PushListenerController {
             SharedConfig.saveConfig();
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                 UserConfig userConfig = UserConfig.getInstance(a);
-                userConfig.registeredForPush = false;
-                userConfig.saveConfig(false);
                 if (userConfig.getClientUserId() != 0) {
                     final int currentAccount = a;
                     if (sendStat) {
@@ -90,7 +88,7 @@ public class PushListenerController {
                     }
                     long userId = userConfig.getClientUserId();
                     AndroidUtilities.runOnUIThread(() -> {
-                        if (userId == userConfig.getClientUserId() && token.equals(SharedConfig.pushString)) {
+                        if (userId == userConfig.getClientUserId() && pushType == SharedConfig.pushType && token.equals(SharedConfig.pushString)) {
                             MessagesController.getInstance(currentAccount).registerForPush(pushType, token);
                         }
                     });
