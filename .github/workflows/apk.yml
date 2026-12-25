@@ -13,7 +13,7 @@ on:
         type: choice
         required: true
         default: test
-        options: [test, release]
+        options: [test, candidate, release]
 
 permissions:
   contents: read
@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref_type != 'tag' && inputs.build_type != 'release' }}
 
 env:
-  BUILD_TYPE: ${{ (inputs.build_type == 'release' || (github.event_name == 'push' && github.ref_type == 'tag')) && 'release' || 'test' }}
+  BUILD_TYPE: ${{ inputs.build_type || (github.event_name == 'push' && github.ref_type == 'tag' && 'release') || 'test' }}
   ORG_GRADLE_PROJECT_VGRAM_ARM64_ONLY: 'true'
 
 jobs:
@@ -41,15 +41,21 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN != '' }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID != '' }}
+          TELEGRAM_TEST_CHAT_ID: ${{ secrets.TELEGRAM_TEST_CHAT_ID != '' }}
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD != '' }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS != '' }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD != '' }}
-          FCM_VERIFIED: ${{ vars.FCM_VERIFIED == 'true' }}
+          FCM_VERIFIED_SHA: ${{ vars.FCM_VERIFIED_SHA == github.sha }}
         run: |
           required=(TG_API_ID TG_API_HASH GOOGLE_SERVICES_JSON TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID)
-          if [[ "$BUILD_TYPE" == release ]]; then
-            required+=(RELEASE_KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD FCM_VERIFIED)
+          if [[ "$BUILD_TYPE" != test ]]; then
+            required+=(RELEASE_KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD)
+          fi
+          if [[ "$BUILD_TYPE" == candidate ]]; then
+            required+=(TELEGRAM_TEST_CHAT_ID)
+          elif [[ "$BUILD_TYPE" == release ]]; then
+            required+=(FCM_VERIFIED_SHA)
           fi
           missing=()
           for name in "${required[@]}"; do
@@ -107,7 +113,7 @@ jobs:
         run: |
           version=$(sed -n 's/^APP_VERSION_NAME=//p' gradle.properties)
           [[ "$version" =~ ^[0-9]+(\.[0-9]+)+$ ]]
-          if [[ "$BUILD_TYPE" == release ]]; then
+          if [[ "$BUILD_TYPE" != test ]]; then
             if [[ "$GITHUB_REF" != refs/heads/main && "$GITHUB_REF" != "refs/tags/v$version" ]]; then
               echo "::error::Pilih main atau tag v$version untuk rilis."
               exit 1
@@ -135,7 +141,7 @@ jobs:
           ORG_GRADLE_PROJECT_MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: ./gradlew :TMessagesProj_App:assembleAfatDebug --no-daemon --max-workers=2
       - name: Build dan tanda tangani VGram
-        if: env.BUILD_TYPE == 'release'
+        if: env.BUILD_TYPE != 'test'
         env:
           ORG_GRADLE_PROJECT_TG_API_ID: ${{ secrets.TG_API_ID }}
           ORG_GRADLE_PROJECT_TG_API_HASH: ${{ secrets.TG_API_HASH }}
@@ -174,10 +180,16 @@ jobs:
             "$RUNNER_TEMP/telegram/bin/pip" install 'Telethon==1.46.0'
             echo "$RUNNER_TEMP/telegram/bin" >> "$GITHUB_PATH"
           fi
+      - name: Periksa commit tag dan cegah rilis ganda
+        if: env.BUILD_TYPE == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 Tools/release_guard.py
       - name: Kirim APK ke Telegram
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_TEST_CHAT_ID: ${{ env.BUILD_TYPE == 'candidate' && secrets.TELEGRAM_TEST_CHAT_ID || '' }}
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
         run: python3 Tools/send_apk.py "$APK"
@@ -187,9 +199,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$TAG" "$APK" "$APK.sha256" --target "$GITHUB_SHA" --title "VGram $TAG" --generate-notes
 
+  candidate:
+    needs: [config, verify]
+    if: needs.config.outputs.kind == 'candidate'
+    runs-on: ubuntu-24.04
+    steps: *delivery
+
   release:
     needs: [config, verify]
     if: needs.config.outputs.kind == 'release'
+    concurrency: vgram-public-release
     runs-on: ubuntu-24.04
     permissions:
       contents: write

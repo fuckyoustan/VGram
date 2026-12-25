@@ -11,6 +11,7 @@ Semua tes dan build dijalankan di [Actions > VGram Android](https://github.com/f
 | Pilihan | Pemicu otomatis | Aplikasi | Tujuan |
 | --- | --- | --- | --- |
 | `test` | Push ke `main` | VGram Beta (`com.vgram.app.beta`) | Pesan Telegram saja |
+| `candidate` | Manual | VGram (`com.vgram.app`) bertanda tangan | Pesan pribadi penguji FCM |
 | `release` | Tag `v` diikuti `APP_VERSION_NAME` | VGram (`com.vgram.app`) | Telegram dan GitHub Releases beserta SHA-256 |
 
 Pull request hanya menjalankan pemeriksaan kode. Workflow tidak menyimpan APK sebagai artefak Actions. Riwayat eksekusi tetap tersedia. Kedua aplikasi dapat dipasang berdampingan. Kunci debug sementara dari runner dapat berubah pada build berikutnya sehingga pemasangan ulang Beta bisa diperlukan.
@@ -25,13 +26,14 @@ Tambahkan nilai berikut di **Settings > Secrets and variables > Actions > Secret
 | `GOOGLE_SERVICES_JSON` | Isi JSON klien Android dari [Firebase](https://console.firebase.google.com/) dengan kedua nama paket di atas. Jangan gunakan akun layanan atau kunci server. |
 | `TELEGRAM_BOT_TOKEN` | Token bot distribusi dari BotFather. |
 | `TELEGRAM_CHAT_ID` | ID chat numerik atau `@username` channel. Mulai percakapan dengan bot atau beri bot izin mengirim dokumen di grup atau channel tujuan. |
+| `TELEGRAM_TEST_CHAT_ID` | Khusus `candidate`: ID positif chat pribadi penguji, berbeda dari tujuan utama. Penguji perlu menghubungi bot terlebih dahulu. |
 | `MAPS_API_KEY` | Opsional untuk Google Maps. Batasi penggunaannya sesuai paket dan sertifikat. |
 
 Bot API mengirim dokumen sampai 50.000.000 byte. Untuk APK lebih besar, Telethon memakai MTProto dengan bot yang sama, API ID dan hash aplikasi, serta sesi di memori runner. Pesan menyertakan jenis build, nomor run, cabang atau tag, commit dan SHA-256. Nilai klien Telegram dan Firebase yang dikemas ke APK dapat diekstrak. Batasi penerima build uji.
 
 ## Rilis
 
-Tambahkan secret `RELEASE_KEYSTORE_BASE64` (keystore dalam Base64), `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, dan `RELEASE_KEY_PASSWORD`. Simpan salinan kunci di tempat aman untuk pembaruan. Setelah [pengiriman FCM dari Telegram](https://core.telegram.org/api/push-updates) terbukti di perangkat, atur **Variables > `FCM_VERIFIED`** ke `true`. Hapus konfirmasi ini bila konfigurasi push berubah.
+Tambahkan secret `RELEASE_KEYSTORE_BASE64` (keystore dalam Base64), `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, dan `RELEASE_KEY_PASSWORD`. Simpan salinan kunci di tempat aman untuk pembaruan. Jalankan `candidate` dari `main` dan periksa [pengiriman FCM dari Telegram](https://core.telegram.org/api/push-updates) pada paket stabil di perangkat. Setelah terverifikasi, isi **Variables > `FCM_VERIFIED_SHA`** dengan SHA commit lengkap yang diuji. Rilis membangun ulang commit tersebut. Ulangi verifikasi bila konfigurasi push berubah.
 
 Naikkan `APP_VERSION_NAME` dan `APP_VERSION_CODE` di `gradle.properties` untuk setiap versi baru. Pilih `release` pada `main` atau dorong tag yang sesuai, misalnya `v13.4.6` untuk `13.4.6`. Gunakan satu pemicu per versi. Workflow memeriksa paket, label, ABI dan tanda tangan sebelum pengiriman. Publikasi GitHub berjalan setelah Telegram mengonfirmasi ukuran dokumen.
 

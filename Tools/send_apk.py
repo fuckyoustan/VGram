@@ -17,6 +17,18 @@ def destination(value):
     raise ValueError('TELEGRAM_CHAT_ID')
 
 
+def delivery_chat(kind, default, private):
+    chat = destination(default)
+    if kind == 'candidate':
+        tester = destination(private)
+        if not isinstance(tester, int) or tester <= 0 or tester == chat:
+            raise ValueError('TELEGRAM_TEST_CHAT_ID')
+        return tester
+    if kind not in ('test', 'release'):
+        raise ValueError('BUILD_TYPE')
+    return chat
+
+
 def transport(size):
     if size <= 0:
         raise ValueError('APK kosong')
@@ -59,7 +71,8 @@ async def mtproto(apk, token, chat, caption):
 def main():
     apk = Path(sys.argv[1])
     method = transport(apk.stat().st_size)
-    chat = destination(os.environ['TELEGRAM_CHAT_ID'])
+    chat = delivery_chat(os.environ['BUILD_TYPE'], os.environ['TELEGRAM_CHAT_ID'],
+                         os.getenv('TELEGRAM_TEST_CHAT_ID', ''))
     token = os.environ['TELEGRAM_BOT_TOKEN'].strip()
     with apk.open('rb') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()

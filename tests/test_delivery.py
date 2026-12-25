@@ -2,10 +2,28 @@ import unittest
 from pathlib import Path
 from xml.etree import ElementTree
 
-from Tools.send_apk import destination, transport, verify_response
+from Tools.send_apk import delivery_chat, destination, transport, verify_response
+from Tools.release_guard import check_release
 
 
 class DeliveryTest(unittest.TestCase):
+    def test_candidate_requires_private_destination(self):
+        self.assertEqual(delivery_chat('candidate', '123', '456'), 456)
+        for invalid in ('', '@channel', '123'):
+            with self.assertRaises(ValueError):
+                delivery_chat('candidate', '123', invalid)
+        self.assertEqual(delivery_chat('test', '123', ''), 123)
+
+    def test_release_must_match_tag_and_be_new(self):
+        tag = 'v13.4.6'
+        check_release(tag, 'abc', {}, [])
+        check_release(tag, 'abc', {'refs/tags/v13.4.6': 'abc'}, [])
+        check_release(tag, 'abc', {'refs/tags/v13.4.6': 'def', 'refs/tags/v13.4.6^{}': 'abc'}, [])
+        with self.assertRaises(ValueError):
+            check_release(tag, 'abc', {'refs/tags/v13.4.6': 'def'}, [])
+        with self.assertRaises(ValueError):
+            check_release(tag, 'abc', {}, [tag])
+
     def test_launcher_labels(self):
         res = Path('TMessagesProj/src/main/res')
         for file in res.glob('values*/strings.xml'):
