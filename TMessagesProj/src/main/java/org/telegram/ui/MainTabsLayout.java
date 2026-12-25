@@ -22,6 +22,7 @@ import androidx.dynamicanimation.animation.SpringForce;
 import android.util.Log;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedLinearLayout;
@@ -63,7 +64,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     public void setHomeNavigation(boolean floating) {
         homeNavigation = true;
         this.floating = floating;
-        setPadding(0, dp(6), 0, dp(6));
+        int padding = getResources().getDimensionPixelSize(R.dimen.vgram_navigation_padding);
+        setPadding(0, padding, 0, padding);
         requestLayout();
     }
 

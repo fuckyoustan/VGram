@@ -162,7 +162,7 @@ public class FilterTabsView extends FrameLayout {
             }
             width += counterResultWidth;
 
-            return Math.max(dp(16), width);
+            return Math.max(homeStyle ? listView.getLayoutParams().height - dp(TAB_PADDING_WIDTH) : dp(16), width);
         }
 
         public boolean setTitle(String newTitle, ArrayList<TLRPC.MessageEntity> newEntities, boolean noanimate) {
@@ -837,6 +837,12 @@ public class FilterTabsView extends FrameLayout {
 
     public void setHomeStyle() {
         homeStyle = true;
+        int padding = getResources().getDimensionPixelSize(R.dimen.vgram_folder_padding);
+        setPadding(0, padding, 0, padding);
+        int height = getResources().getDimensionPixelSize(R.dimen.vgram_folder_target);
+        listView.getLayoutParams().height = height;
+        if (unreadOnlyBanner != null) ((LayoutParams) unreadOnlyBanner.getLayoutParams()).topMargin = height;
+        listView.requestLayout();
         selectorDrawable.setCornerRadius(dp(1.5f));
         invalidate();
     }
@@ -1239,7 +1245,9 @@ public class FilterTabsView extends FrameLayout {
         unreadOnlyBannerVisible = visible;
         if (visible && unreadOnlyBanner == null) {
             unreadOnlyBanner = new UnreadOnlyBanner(getContext());
-            addView(unreadOnlyBanner, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, UNREAD_ONLY_BANNER_HEIGHT_DP, Gravity.TOP, 0, TABS_HEIGHT_DP, 0, 0));
+            LayoutParams params = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, UNREAD_ONLY_BANNER_HEIGHT_DP, Gravity.TOP);
+            params.topMargin = listView.getLayoutParams().height;
+            addView(unreadOnlyBanner, params);
         }
         if (unreadOnlyBannerAnimator != null) {
             unreadOnlyBannerAnimator.cancel();
@@ -1738,7 +1746,7 @@ public class FilterTabsView extends FrameLayout {
                 updateTabsWidths();
             }
         }
-        final int height = getPaddingTop() + dp(TABS_HEIGHT_DP) + getPaddingBottom() + (int) getUnreadOnlyBannerHeight();
+        final int height = getPaddingTop() + listView.getLayoutParams().height + getPaddingBottom() + (int) getUnreadOnlyBannerHeight();
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
     }
 

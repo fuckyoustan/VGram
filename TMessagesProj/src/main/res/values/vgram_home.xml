@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="vgram_folder_target">48dp</dimen>
+    <dimen name="vgram_folder_padding">1dp</dimen>
+    <dimen name="vgram_navigation_padding">3dp</dimen>
+    <dimen name="vgram_navigation_label_top">28dp</dimen>
+</resources>

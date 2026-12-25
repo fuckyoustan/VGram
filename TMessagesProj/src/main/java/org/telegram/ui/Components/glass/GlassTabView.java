@@ -141,6 +141,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         setContentDescription(textView.getText());
         textView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         textView.setIncludeFontPadding(false);
+        ((LayoutParams) textView.getLayoutParams()).topMargin = getResources().getDimensionPixelSize(R.dimen.vgram_navigation_label_top);
         updateColorsLottie();
     }
 
@@ -161,9 +162,12 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     protected void dispatchDraw(@NonNull Canvas canvas) {
         final float viewWidth = hasVisualWidth ? visualWidth : getWidth();
         final float selectedFactor = hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
-        if (homeTab && (isFocused() || isPressed())) {
-            paintCounterBackground.setColor(Theme.multAlpha(colorSelected, .16f));
-            canvas.drawRoundRect(0, 0, viewWidth, getHeight(), dp(16), dp(16), paintCounterBackground);
+        if (homeTab && (isFocused() || isPressed() || isHovered())) {
+            paintCounterBackground.setColor(isFocused() ? colorSelected : Theme.multAlpha(colorSelected, isPressed() ? .16f : .08f));
+            paintCounterBackground.setStyle(isFocused() ? Paint.Style.STROKE : Paint.Style.FILL);
+            paintCounterBackground.setStrokeWidth(dp(2));
+            canvas.drawRoundRect(dp(1), dp(1), viewWidth - dp(1), getHeight() - dp(1), dp(16), dp(16), paintCounterBackground);
+            paintCounterBackground.setStyle(Paint.Style.FILL);
         } else if (!homeTab && selectedFactor > 0 && !skipDrawSelector) {
             final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor);
 

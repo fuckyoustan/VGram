@@ -406,14 +406,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 for (int i = 0; i < listView.getChildCount(); i++) {
                     int childPosition = listView.getChildAdapterPosition(listView.getChildAt(i));
                     View child = listView.getChildAt(i);
-                    if (childPosition != RecyclerListView.NO_POSITION && child != null && child.getTop() < top) {
+                    if (childPosition != RecyclerListView.NO_POSITION && child != null && rowTop(child) < top) {
                         view = child;
                         position = childPosition;
-                        top = child.getTop();
+                        top = rowTop(child);
                     }
                 }
                 if (view != null) {
-                    float offset = view.getTop() - listView.getPaddingTop();
+                    float offset = top - listView.getPaddingTop();
                     if (!hasStories) {
                         //  offset += tabsTranslation;
                     } else {
@@ -2053,7 +2053,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     holder = parentPage.listView.findViewHolderForLayoutPosition(pos);
                 }
                 if (holder != null) {
-                    int top = holder.itemView.getTop();
+                    int top = rowTop(holder.itemView);
                     if (parentPage.dialogsType == DIALOGS_TYPE_DEFAULT && hasHiddenArchive() && parentPage.archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN) {
                         pos = Math.max(1, pos);
                     }
@@ -2367,7 +2367,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (anchorView != null) {
                         DialogsAdapter adapter = (DialogsAdapter) animationSupportListView.getAdapter();
                         int p = adapter.findDialogPosition(anchorView.getDialogId());
-                int offset = (int) (rowTop(anchorView) - anchorListView.getPaddingTop() + scrollOffset);
+                        int offset = (int) (rowTop(anchorView) - anchorListView.getPaddingTop() + scrollOffset);
                         if (p >= 0) {
                             boolean hasArchive = parentPage.dialogsType == DIALOGS_TYPE_DEFAULT && parentPage.archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN && hasHiddenArchive();
                             int fixedOffset = adapter.fixScrollGap(this, p, offset, hasArchive, hasStories, canShowFilterTabsView, opened);
@@ -2378,7 +2378,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                // if (!backward) {
                     DialogsAdapter adapter = (DialogsAdapter) getAdapter();
                     int p = adapter.findDialogPosition(anchorView.getDialogId());
-                int offset = (int) (rowTop(anchorView) - anchorListView.getPaddingTop());
+                    int offset = (int) (rowTop(anchorView) - anchorListView.getPaddingTop());
                     if (backward) {
                         offset -= (int) scrollYOffset;
                     }
@@ -5112,8 +5112,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 filterTabsViewBackground.setRadius(dp(18));
                 filterTabsViewBackground.setPadding(dp(6.666f));
                 filterTabsView.setBlurredBackground(filterTabsViewBackground);
+                filterTabsView.setPadding(0, dp(7), 0, dp(7));
             }
-            filterTabsView.setPadding(0, dp(7), 0, dp(7));
             filterTabsView.setOnUnreadOnlyBannerListeners(() -> {
                 getMessagesController().setFilterUnreadOnly(getUnreadOnlyBannerFilter(), false);
             }, () -> {
@@ -5472,7 +5472,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     invalidateScrollY = false;
                     int firstItemPosition = hasHiddenArchive() && transitionPage.dialogsType == DIALOGS_TYPE_DEFAULT ? 1 : 0;
                     RecyclerView.ViewHolder holder = transitionPage.listView.findViewHolderForLayoutPosition(firstItemPosition);
-            boolean atTop = holder != null && rowTop(holder.itemView) >= transitionPage.listView.getPaddingTop();
+                    boolean atTop = holder != null && rowTop(holder.itemView) >= transitionPage.listView.getPaddingTop();
                     DialogsActivity.this.setScrollY(atTop ? 0 : -getMaxScrollYOffset());
                 }
 
