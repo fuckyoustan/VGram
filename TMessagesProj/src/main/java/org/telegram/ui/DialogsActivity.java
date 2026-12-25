@@ -3445,7 +3445,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
                 SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.AppName));
                 ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                actionBar.setTitle(ssb, statusDrawable);
+                if (org.telegram.messenger.BuildConfig.MIUIX_UI && initialDialogsType == DIALOGS_TYPE_DEFAULT
+                        && !onlySelect && isMainDialogList() && !inPreviewMode) {
+                    String chats = getString(R.string.MainTabsChats);
+                    actionBar.setTitle(chats, statusDrawable);
+                    actionBar.setMiuixTitle(chats, () -> searching || searchAnimationProgress != 0 || hasStories
+                            || inPreviewMode || progressToActionMode != 0 || rightSlidingProgress != 0
+                            || statusDrawable == null || statusDrawable.getDrawable() != null);
+                } else {
+                    actionBar.setTitle(ssb, statusDrawable);
+                }
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
             }
             if (folderId == 0) {

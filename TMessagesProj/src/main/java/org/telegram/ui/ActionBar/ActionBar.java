@@ -167,6 +167,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private boolean resumed;
     private boolean attachState;
     private FrameLayout titlesContainer;
+    private View miuixTitle;
+    private android.view.ViewTreeObserver.OnPreDrawListener titleObserver;
     private boolean useContainerForTitles;
     private boolean centerTitleAndGlass;
     private boolean drawSectionsBackground;
@@ -1643,6 +1645,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
 
                 if (titleTextView[i] != null && titleTextView[i].getVisibility() != GONE) {
+                    if (i == 0 && miuixTitle != null && isAttachedToWindow()) {
+                        miuixTitle.measure(MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST),
+                                MeasureSpec.makeMeasureSpec(getCurrentActionBarHeight(), MeasureSpec.AT_MOST));
+                    }
                     titleTextView[i].measure(MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(24) + titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom(), MeasureSpec.AT_MOST));
                     if (centerScale) {
                         CharSequence text = titleTextView[i].getText();
@@ -1723,6 +1729,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     }
                 }
                 int titleLeft = centerTitleAndGlass ? (getMeasuredWidth() - titleTextView[i].getMeasuredWidth()) / 2 : textLeft;
+                if (i == 0 && miuixTitle != null) {
+                    int w = miuixTitle.getMeasuredWidth(), h = miuixTitle.getMeasuredHeight();
+                    int x = centerTitleAndGlass ? (getMeasuredWidth() - w) / 2 : textLeft;
+                    int y = additionalTop + (getCurrentActionBarHeight() - h) / 2;
+                    miuixTitle.layout(x, y, x + w, y + h);
+                }
                 titleTextView[i].layout(titleLeft, additionalTop + textTop - titleTextView[i].getPaddingTop(), titleLeft + titleTextView[i].getMeasuredWidth(), additionalTop + textTop + titleTextView[i].getTextHeight() - titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom());
             }
         }
@@ -2194,6 +2206,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        if (titleObserver != null) getViewTreeObserver().addOnPreDrawListener(titleObserver);
         attached = true;
         updateAttachState();
         if (actionModeVisible) {
@@ -2213,6 +2226,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     @Override
     protected void onDetachedFromWindow() {
+        if (titleObserver != null) getViewTreeObserver().removeOnPreDrawListener(titleObserver);
         super.onDetachedFromWindow();
         attached = false;
         updateAttachState();
@@ -2585,10 +2599,46 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
     }
 
+    public interface TitleState {
+        boolean busy();
+    }
+
+    public void setMiuixTitle(String label, TitleState state) {
+        miuixTitle = com.telegrammiuix.ui.MiuixHeader.create(getContext(), label, getThemedColor(Theme.key_actionBarDefaultTitle));
+        miuixTitle.setVisibility(INVISIBLE);
+        // The native title keeps the localized label and its existing accessibility and touch actions.
+        miuixTitle.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        titlesContainer.addView(miuixTitle);
+        titleObserver = () -> {
+            SimpleTextView title = titleTextView[0];
+            boolean main = title != null && title.getVisibility() == VISIBLE && title.getAlpha() == 1f
+                    && miuixTitle.getWidth() > 0 && TextUtils.equals(label, title.getText());
+            boolean use = com.telegrammiuix.ui.HeaderModeKt.showHeader(main,
+                    titleOverlayShown || titleAnimationRunning || actionModeVisible || isSearchFieldVisible || state.busy());
+            miuixTitle.setVisibility(use ? VISIBLE : INVISIBLE);
+            if (use) {
+                int key = Theme.key_actionBarDefaultTitle;
+                int color = com.telegrammiuix.ui.PaletteKt.resolveColor(
+                        resourcesProvider == null ? null : Theme.getColor(key, resourcesProvider),
+                        Theme.hasThemeKey(key) ? Theme.getColor(key) : null,
+                        Theme.isCurrentThemeDark() ? 0xfff4f5f7 : 0xff191a1c);
+                com.telegrammiuix.ui.MiuixHeader.update(miuixTitle, label, color);
+            }
+            return true;
+        };
+        if (isAttachedToWindow()) getViewTreeObserver().addOnPreDrawListener(titleObserver);
+    }
+
     public void setUseContainerForTitles() {
         this.useContainerForTitles = true;
         if (titlesContainer == null) {
             titlesContainer = new FrameLayout(getContext()) {
+                @Override
+                protected boolean drawChild(Canvas canvas, View child, long time) {
+                    if (child == titleTextView[0] && miuixTitle != null && miuixTitle.getVisibility() == VISIBLE) return false;
+                    return super.drawChild(canvas, child, time);
+                }
+
                 @Override
                 protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                     setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec));

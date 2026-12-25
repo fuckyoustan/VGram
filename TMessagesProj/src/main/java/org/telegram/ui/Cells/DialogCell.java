@@ -170,8 +170,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private boolean drawCommunityAvatar;
     private boolean isShareToStoryCell;
     public ShareDialogCell.RepostStoryDrawable repostStoryDrawable;
-    public int avatarStart = 11;
-    public int messagePaddingStart = 72;
+    public int avatarStart = org.telegram.messenger.BuildConfig.MIUIX_UI ? 15 : 11;
+    public int messagePaddingStart = org.telegram.messenger.BuildConfig.MIUIX_UI ? 76 : 72;
     public int heightDefault = 70;
     public int heightThreeLines = 76;
     public int addHeightForTags = 3;
