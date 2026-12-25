@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Adapters;
 
+import com.vgram.app.ui.HomeLayout;
+
 import static org.telegram.messenger.LocaleController.formatPluralString;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -279,7 +281,13 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     LongSparseIntArray dialogsStableIds = new LongSparseIntArray();
     HashMap<String, Integer> dialogsHeaderStableIds = new HashMap<>();
 
+    private int section(ArrayList<ItemInternal> rows, int at) {
+        return HomeLayout.section(at > 0 ? rows.get(at - 1).homeKind : 0, rows.get(at).homeKind,
+                at + 1 < rows.size() ? rows.get(at + 1).homeKind : 0);
+    }
+
     private class ItemInternal extends AdapterWithDiffUtils.Item {
+        int homeKind;
 
         TLRPC.Dialog dialog;
         TLRPC.RecentMeUrl recentMeUrl;
@@ -370,6 +378,13 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                     pinned = dialog.pinned;
                 }
                 isFolder = dialog.isFolder;
+                if (org.telegram.messenger.BuildConfig.MIUIX_UI && parentFragment != null && parentFragment.hasMainTabs
+                        && folderId == 0 && communityId == 0 && !isOnlySelect && viewType == VIEW_TYPE_DIALOG
+                        && (dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT || dialogsType == 7 || dialogsType == 8)
+                        && !isFolder && dialog.id != 0 && !DialogObject.isFolderDialogId(dialog.id)
+                        && !MessagesController.getInstance(currentAccount).isPromoDialog(dialog.id, true)) {
+                    homeKind = pinned ? HomeLayout.PINNED : HomeLayout.RECENT;
+                }
                 isForumCell = MessagesController.getInstance(currentAccount).isForum(dialog.id);
             }
         }
@@ -579,7 +594,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
             @Override
             public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
-                return oldItems.get(oldItemPosition).viewType == newItems.get(newItemPosition).viewType;
+                return oldItems.get(oldItemPosition).viewType == newItems.get(newItemPosition).viewType
+                        && oldItems.get(oldItemPosition).homeKind == newItems.get(newItemPosition).homeKind
+                        && section(oldItems, oldItemPosition) == section(newItems, newItemPosition);
             }
         };
         if (itemInternals.size() < 50 || !ALLOW_UPDATE_IN_BACKGROUND) {
@@ -935,6 +952,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
     @Override
     public void onBindViewHolder(RecyclerView.ViewHolder holder, int i) {
+        if (holder.itemView instanceof DialogCell) {
+            ((DialogCell) holder.itemView).setHomeGroup(itemInternals.get(i).homeKind, section(itemInternals, i));
+        }
         switch (holder.getItemViewType()) {
             case VIEW_TYPE_FORWARD_TO_STORIES_CELL: {
                 TLRPC.Dialog nextDialog = (TLRPC.Dialog) getItem(i + 1);
@@ -1038,7 +1058,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 } else {
                     DialogCell cell = (DialogCell) holder.itemView;
                     cell.isHiddenInCommunity = communityId != 0 && ChatObject.isHiddenInCommunity(currentAccount, dialog.id);
-                    cell.useSeparator = false; // nextDialog != null;
+                    cell.useSeparator = itemInternals.get(i).homeKind != 0 && (section(itemInternals, i) & HomeLayout.LAST) == 0;
                     cell.fullSeparator = false; // dialog.pinned && nextDialog != null && !nextDialog.pinned;
                     if (dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT) {
                         if (AndroidUtilities.isTablet()) {
@@ -1555,11 +1575,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 int dialogsHeight = 0;
                 for (int i = 0; i < size; i++) {
                     if (itemInternals.get(i).viewType == VIEW_TYPE_DIALOG) {
-                        if (itemInternals.get(i).isForumCell && !collapsedView) {
-                            dialogsHeight += AndroidUtilities.dp(SharedConfig.useThreeLinesLayout ? 86 : 91);
-                        } else {
-                            dialogsHeight += cellHeight;
-                        }
+                        dialogsHeight += getItemHeight(i) - 1;
                     } else  if (itemInternals.get(i).viewType == VIEW_TYPE_FLICKER) {
                         dialogsHeight += cellHeight;
                     }
@@ -1878,11 +1894,15 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
     public int getItemHeight(int position) {
         if (itemInternals.get(position).viewType == VIEW_TYPE_DIALOG) {
-            if (itemInternals.get(position).isForumCell && !collapsedView) {
-                return AndroidUtilities.dp(SharedConfig.useThreeLinesLayout ? 86 : 91) + 1;
-            } else {
-                return AndroidUtilities.dp(SharedConfig.useThreeLinesLayout ? 76 : 70) + 1;
+            boolean forum = itemInternals.get(position).isForumCell && !collapsedView;
+            int height = AndroidUtilities.dp(forum ? (SharedConfig.useThreeLinesLayout ? 86 : 91) : (SharedConfig.useThreeLinesLayout ? 76 : 70)) + 1;
+            if (itemInternals.get(position).homeKind != 0) {
+                height += DialogCell.homeExtraHeight(mContext, SharedConfig.useThreeLinesLayout, forum);
+                if ((section(itemInternals, position) & HomeLayout.FIRST) != 0) {
+                    height += DialogCell.homeHeadingHeight(mContext);
+                }
             }
+            return height;
         }
         return 0;
     }

@@ -978,7 +978,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (holder != null) {
                     // getTop, not getY: while rows above are animated away the first row carries a translation,
                     // and the header must follow its final place (it expanded over a still scrolled list)
-                    float visiblePartAfterScroll = recyclerView.getPaddingTop() - holder.itemView.getTop();
+                    float visiblePartAfterScroll = recyclerView.getPaddingTop() - rowTop(holder.itemView);
                     if (visiblePartAfterScroll >= 0) {
                         int maxScrollYOffset = getMaxScrollYOffset();
                         float newTranslation = -visiblePartAfterScroll;
@@ -1680,7 +1680,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     public static float viewOffset = 0.0f;
 
+    private static int rowTop(View view) {
+        return view.getTop() - (view instanceof DialogCell ? ((ViewGroup.MarginLayoutParams) view.getLayoutParams()).topMargin : 0);
+    }
+
     public class DialogsRecyclerView extends BlurredRecyclerView implements StoriesListPlaceProvider.ClippedView {
+        private final Paint headingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         public boolean updateDialogsOnNextDraw;
         private boolean firstLayout = true;
@@ -2007,6 +2012,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public boolean drawChild(Canvas canvas, View child, long drawingTime) {
+            if (child instanceof DialogCell) {
+                ((DialogCell) child).drawHomeHeading(canvas, headingPaint);
+            }
             if (drawMovingViewsOverlayed() && child instanceof DialogCell && ((DialogCell) child).isMoving()) {
                 return true;
             }
@@ -2351,7 +2359,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (anchorView != null) {
                         DialogsAdapter adapter = (DialogsAdapter) animationSupportListView.getAdapter();
                         int p = adapter.findDialogPosition(anchorView.getDialogId());
-                        int offset = (int) (anchorView.getTop() - anchorListView.getPaddingTop() + scrollOffset);
+                int offset = (int) (rowTop(anchorView) - anchorListView.getPaddingTop() + scrollOffset);
                         if (p >= 0) {
                             boolean hasArchive = parentPage.dialogsType == DIALOGS_TYPE_DEFAULT && parentPage.archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN && hasHiddenArchive();
                             int fixedOffset = adapter.fixScrollGap(this, p, offset, hasArchive, hasStories, canShowFilterTabsView, opened);
@@ -2362,7 +2370,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                // if (!backward) {
                     DialogsAdapter adapter = (DialogsAdapter) getAdapter();
                     int p = adapter.findDialogPosition(anchorView.getDialogId());
-                    int offset = (int) (anchorView.getTop() - anchorListView.getPaddingTop());
+                int offset = (int) (rowTop(anchorView) - anchorListView.getPaddingTop());
                     if (backward) {
                         offset -= (int) scrollYOffset;
                     }
@@ -4007,6 +4015,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             viewPage.addView(viewPage.progressView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
 
             viewPage.listView = new DialogsRecyclerView(context, viewPage);
+            if (org.telegram.messenger.BuildConfig.MIUIX_UI && hasMainTabs && !onlySelect && folderId == 0 && communityId == 0 && initialDialogsType == DIALOGS_TYPE_DEFAULT) {
+                ThemeBind.backgroundColor(viewPage.listView, Theme.key_windowBackgroundGray, getResourceProvider());
+            }
             glassEngine.addScrolledView(viewPage.listView);
             viewPage.scroller = new RecyclerListViewScroller(viewPage.listView);
             viewPage.listView.setAllowStopHeaveOperations(true);
@@ -4151,7 +4162,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 for (int i = hasHiddenArchive ? 1 : 0; i < currentPosition; i++) {
                                     viewsH += viewPage.dialogsAdapter.getItemHeight(i);
                                 }
-                                int canScrollDy = -(view.getTop() - pTop) + viewsH;
+                                int canScrollDy = -(rowTop(view) - pTop) + viewsH;
                                 if (!rightSlidingDialogContainer.hasFragment() && !(actionBar != null && actionBar.isActionModeShowed())) {
                                     canScrollDy -= dp(SEARCH_FIELD_HEIGHT);
                                 }
@@ -5444,7 +5455,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     invalidateScrollY = false;
                     int firstItemPosition = hasHiddenArchive() && transitionPage.dialogsType == DIALOGS_TYPE_DEFAULT ? 1 : 0;
                     RecyclerView.ViewHolder holder = transitionPage.listView.findViewHolderForLayoutPosition(firstItemPosition);
-                    boolean atTop = holder != null && holder.itemView.getTop() >= transitionPage.listView.getPaddingTop();
+            boolean atTop = holder != null && rowTop(holder.itemView) >= transitionPage.listView.getPaddingTop();
                     DialogsActivity.this.setScrollY(atTop ? 0 : -getMaxScrollYOffset());
                 }
 

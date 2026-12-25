@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import com.vgram.app.ui.HomeLayout;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.LocaleController.getString;
@@ -187,6 +189,65 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private boolean needEmoji;
     private boolean hasNameInMessage;
     private TextPaint currentMessagePaint;
+    private int homeKind, homeBoundary;
+    private String homeHeading;
+    private Path homeShape;
+    private TextPaint homeName, homePreview, previewSource;
+
+    public static int homeHeadingHeight(Context context) {
+        return dp(20) + Math.round(18 * context.getResources().getDisplayMetrics().scaledDensity);
+    }
+
+    private static int homeTextGrowth(Context context, int sp) {
+        android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+        return Math.max(0, Math.round(sp * (metrics.scaledDensity - metrics.density)));
+    }
+
+    public static int homeExtraHeight(Context context, boolean threeLines, boolean forum) {
+        return (threeLines || forum ? 0 : dp(4)) + homeTextGrowth(context, threeLines || forum ? 61 : 42);
+    }
+
+    public void setHomeGroup(int kind, int boundary) {
+        if (kind == homeKind && boundary == homeBoundary) return;
+        homeKind = kind;
+        homeBoundary = boundary;
+        homeHeading = (boundary & HomeLayout.FIRST) == 0 ? null : getString(kind == HomeLayout.PINNED ? R.string.VgramPinned : R.string.VgramRecent);
+        android.view.ViewGroup.MarginLayoutParams lp = (android.view.ViewGroup.MarginLayoutParams) getLayoutParams();
+        lp.leftMargin = lp.rightMargin = kind == 0 ? 0 : dp(12);
+        lp.topMargin = homeHeading == null ? 0 : homeHeadingHeight(getContext());
+        if (kind != 0 && homeShape == null) {
+            homeShape = new Path();
+            homeName = new TextPaint();
+            homePreview = new TextPaint();
+        }
+        updateLayout = true;
+        requestLayout();
+        invalidate();
+    }
+
+    public void drawHomeHeading(Canvas canvas, Paint paint) {
+        if (homeHeading == null) return;
+        paint.setTextSize(14 * getResources().getDisplayMetrics().scaledDensity);
+        paint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+        paint.setAlpha(Math.round(paint.getAlpha() * getAlpha()));
+        paint.setTextAlign(LocaleController.isRTL ? Paint.Align.RIGHT : Paint.Align.LEFT);
+        canvas.drawText(homeHeading, LocaleController.isRTL ? getRight() - dp(14) : getLeft() + dp(14),
+                getY() - dp(8) - paint.descent(), paint);
+    }
+
+    @Override
+    public void draw(Canvas canvas) {
+        if (homeKind == 0) {
+            super.draw(canvas);
+            return;
+        }
+        int save = canvas.save();
+        if (homeBoundary != 0) canvas.clipPath(homeShape);
+        else canvas.clipRect(0, 0, getWidth(), getHeight());
+        canvas.drawColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+        super.draw(canvas);
+        canvas.restoreToCount(save);
+    }
     private Paint buttonBackgroundPaint;
     CanvasButton canvasButton;
     DialogCellDelegate delegate;
@@ -1077,6 +1138,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         } else {
             height = getCollapsedHeight();
         }
+        if (homeKind != 0) {
+            height += homeExtraHeight(getContext(), useForceThreeLines || SharedConfig.useThreeLinesLayout, isForumCell() && !isTransitionSupport && !collapsed);
+        }
         return height;
     }
 
@@ -1108,6 +1172,12 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     int lastSize;
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        if (homeBoundary != 0) {
+            float t = (homeBoundary & HomeLayout.FIRST) != 0 ? dp(16) : 0;
+            float b = (homeBoundary & HomeLayout.LAST) != 0 ? dp(16) : 0;
+            homeShape.rewind();
+            homeShape.addRoundRect(0, 0, right - left, bottom - top, new float[]{t,t,t,t,b,b,b,b}, Path.Direction.CW);
+        }
         if (currentDialogId == 0 && customDialog == null) {
             return;
         }
@@ -2447,6 +2517,12 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
         }
         try {
+            TextPaint labelPaint = Theme.dialogs_namePaint[paintIndex];
+            if (homeKind != 0) {
+                homeName.set(labelPaint);
+                homeName.setTextSize(17 * getResources().getDisplayMetrics().scaledDensity);
+                labelPaint = homeName;
+            }
             int ellipsizeWidth = nameWidth - dp(12);
             if (ellipsizeWidth < 0) {
                 ellipsizeWidth = 0;
@@ -2462,11 +2538,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             } else if (isForChannelSubscriberCell) {
                 channelShouldUseLineWidth = nameStringFinal.length() == TextUtils.ellipsize(nameStringFinal, Theme.dialogs_namePaint[paintIndex], ellipsizeWidth, TextUtils.TruncateAt.END).length();
             }
-            nameIsEllipsized = Theme.dialogs_namePaint[paintIndex].measureText(nameStringFinal.toString()) > ellipsizeWidth;
+            nameIsEllipsized = labelPaint.measureText(nameStringFinal.toString()) > ellipsizeWidth;
             if (!twoLinesForName) {
-                nameStringFinal = TextUtils.ellipsize(nameStringFinal, Theme.dialogs_namePaint[paintIndex], ellipsizeWidth, TextUtils.TruncateAt.END);
+                nameStringFinal = TextUtils.ellipsize(nameStringFinal, labelPaint, ellipsizeWidth, TextUtils.TruncateAt.END);
             }
-            nameStringFinal = Emoji.replaceEmoji(nameStringFinal, Theme.dialogs_namePaint[paintIndex].getFontMetricsInt(), false);
+            nameStringFinal = Emoji.replaceEmoji(nameStringFinal, labelPaint.getFontMetricsInt(), false);
             if (message != null && message.hasHighlightedWords()) {
                 CharSequence s = AndroidUtilities.highlightText(nameStringFinal, message.highlightedWords, resourcesProvider);
                 if (s != null) {
@@ -2474,9 +2550,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 }
             }
             if (twoLinesForName) {
-                nameLayout = StaticLayoutEx.createStaticLayout(nameStringFinal, Theme.dialogs_namePaint[paintIndex], ellipsizeWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false, TextUtils.TruncateAt.END, ellipsizeWidth, 2);
+                nameLayout = StaticLayoutEx.createStaticLayout(nameStringFinal, labelPaint, ellipsizeWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false, TextUtils.TruncateAt.END, ellipsizeWidth, 2);
             } else {
-                nameLayout = new StaticLayout(nameStringFinal, Theme.dialogs_namePaint[paintIndex], Math.max(ellipsizeWidth, nameWidth), Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
+                nameLayout = new StaticLayout(nameStringFinal, labelPaint, Math.max(ellipsizeWidth, nameWidth), Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
             }
             nameLayoutTranslateX = nameLayoutEllipsizeByGradient && nameLayout.isRtlCharAt(0) ? -dp(36) : 0;
             nameLayoutEllipsizeLeft = nameLayout.isRtlCharAt(0);
@@ -2537,6 +2613,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             for (int i = 0; i < thumbImage.length; ++i) {
                 thumbImage[i].setImageCoords(thumbLeft + (thumbSize + 2) * i, avatarTop + dp(30) + (twoLinesForName ? dp(20) : 0) - (!(useForceThreeLines || SharedConfig.useThreeLinesLayout) && tags != null && !tags.isEmpty() ? dp(9) : 0), dp(thumbSize), dp(thumbSize));
             }
+        }
+        if (homeKind != 0) {
+            float x = LocaleController.isRTL ? getMeasuredWidth() - dp(60) : dp(12);
+            float y = (getMeasuredHeight() - dp(48)) / 2f;
+            storyParams.originalAvatarRect.set(x, y, x + dp(48), y + dp(48));
         }
         if (LocaleController.isRTL) {
             tagsRight = getMeasuredWidth() - dp(messagePaddingStart);
@@ -2789,6 +2870,17 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
         if (twoLinesForName) {
             messageTop += dp(20);
+        }
+        if (homeKind != 0) {
+            int shift = homeTextGrowth(getContext(), 22);
+            messageTop += shift;
+            messageNameTop += shift;
+            buttonTop += shift;
+            for (int i = 0; i < thumbsCount; i++) thumbImage[i].setImageY(thumbImage[i].getImageY() + shift);
+            previewSource = currentMessagePaint;
+            homePreview.set(previewSource);
+            homePreview.setTextSize(14 * getResources().getDisplayMetrics().scaledDensity);
+            currentMessagePaint = homePreview;
         }
         animatedEmojiStack2 = AnimatedEmojiSpan.update(AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, this, animatedEmojiStack2, messageNameLayout);
 
@@ -4207,6 +4299,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     Theme.dialogs_namePaint[paintIndex].setColor(Theme.dialogs_namePaint[paintIndex].linkColor = Theme.getColor(Theme.key_chats_name, resourcesProvider));
                 }
                 canvas.save();
+                if (homeKind != 0) homeName.setColor(homeName.linkColor = Theme.dialogs_namePaint[paintIndex].getColor());
                 canvas.translate(nameLeft + nameLayoutTranslateX, nameTop);
                 nameLayout.draw(canvas);
                 AnimatedEmojiSpan.drawAnimatedEmojis(canvas, nameLayout, animatedEmojiStackName, -.075f, null, 0, 0, 0, 1f, getAdaptiveEmojiColorFilter(0, nameLayout.getPaint().getColor()));
@@ -4311,6 +4404,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     Theme.dialogs_messagePaint[paintIndex].setColor(Theme.dialogs_messagePaint[paintIndex].linkColor = Theme.getColor(Theme.key_chats_message, resourcesProvider));
                 }
                 float top;
+                if (homeKind != 0 && previewSource != null) homePreview.setColor(homePreview.linkColor = previewSource.getColor());
                 float typingAnimationOffset = dp(14);
                 if (updateHelper.typingOutToTop) {
                     top = messageTop - typingAnimationOffset * updateHelper.typingProgres;
@@ -5613,6 +5707,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     public void onPopulateAccessibilityEvent(AccessibilityEvent event) {
         super.onPopulateAccessibilityEvent(event);
         StringBuilder sb = new StringBuilder();
+        if (homeHeading != null) sb.append(homeHeading).append(". ");
         if (titleOverride != null) {
             sb.append(titleOverride);
             sb.append(". ");
