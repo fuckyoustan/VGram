@@ -28,7 +28,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CountDownLatch;
 
 @Keep
@@ -44,10 +44,10 @@ public class PushListenerController {
     public @interface PushType {}
 
     public static final int NOTIFICATION_ID = 1;
-    private static CountDownLatch countDownLatch = new CountDownLatch(1);
 
     public static void sendRegistrationToServer(@PushType int pushType, String token) {
         Utilities.stageQueue.postRunnable(() -> {
+            if (pushType == PUSH_TYPE_FIREBASE && !ApplicationLoader.isFirebaseActive()) return;
             ConnectionsManager.setRegId(token, pushType, SharedConfig.pushStringStatus);
             if (token == null) {
                 return;
@@ -59,6 +59,7 @@ public class PushListenerController {
             }
             SharedConfig.pushString = token;
             SharedConfig.pushType = pushType;
+            SharedConfig.saveConfig();
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                 UserConfig userConfig = UserConfig.getInstance(a);
                 userConfig.registeredForPush = false;
@@ -87,13 +88,19 @@ public class PushListenerController {
                         SharedConfig.saveConfig();
                         ConnectionsManager.getInstance(currentAccount).sendRequest(req, null);
                     }
-                    AndroidUtilities.runOnUIThread(() -> MessagesController.getInstance(currentAccount).registerForPush(pushType, token));
+                    long userId = userConfig.getClientUserId();
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (userId == userConfig.getClientUserId() && token.equals(SharedConfig.pushString)) {
+                            MessagesController.getInstance(currentAccount).registerForPush(pushType, token);
+                        }
+                    });
                 }
             }
         });
     }
 
     public static void processRemoteMessage(@PushType int pushType, String data, long time) {
+        CountDownLatch countDownLatch = new CountDownLatch(1);
         String tag = pushType == PUSH_TYPE_FIREBASE ? "FCM" : "HCM";
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d(tag + " PRE START PROCESSING");
@@ -113,7 +120,6 @@ public class PushListenerController {
                 }
                 int currentAccount = -1;
                 String loc_key = null;
-                String jsonString = null;
                 try {
                     byte[] bytes = Base64.decode(data, Base64.URL_SAFE);
                     NativeByteBuffer buffer = new NativeByteBuffer(bytes.length);
@@ -128,10 +134,7 @@ public class PushListenerController {
                     byte[] inAuthKeyId = new byte[8];
                     buffer.readBytes(inAuthKeyId, true);
                     if (!Arrays.equals(SharedConfig.pushAuthKeyId, inAuthKeyId)) {
-                        onDecryptError();
-                        if (BuildVars.LOGS_ENABLED) {
-                            FileLog.d(String.format(Locale.US, tag + " DECRYPT ERROR 2 k1=%s k2=%s, key=%s", Utilities.bytesToHex(SharedConfig.pushAuthKeyId), Utilities.bytesToHex(inAuthKeyId), Utilities.bytesToHex(SharedConfig.pushAuthKey)));
-                        }
+                        onDecryptError(countDownLatch);
                         return;
                     }
 
@@ -143,18 +146,14 @@ public class PushListenerController {
 
                     byte[] messageKeyFull = Utilities.computeSHA256(SharedConfig.pushAuthKey, 88 + 8, 32, buffer.buffer, 24, buffer.buffer.limit());
                     if (!Utilities.arraysEquals(messageKey, 0, messageKeyFull, 8)) {
-                        onDecryptError();
-                        if (BuildVars.LOGS_ENABLED) {
-                            FileLog.d(String.format(tag + " DECRYPT ERROR 3, key = %s", Utilities.bytesToHex(SharedConfig.pushAuthKey)));
-                        }
+                        onDecryptError(countDownLatch);
                         return;
                     }
 
                     int len = buffer.readInt32(true);
                     byte[] strBytes = new byte[len];
                     buffer.readBytes(strBytes, true);
-                    jsonString = new String(strBytes);
-                    JSONObject json = new JSONObject(jsonString);
+                    JSONObject json = new JSONObject(new String(strBytes));
 
                     if (ApplicationLoader.applicationLoaderInstance != null && ApplicationLoader.applicationLoaderInstance.consumePush(currentAccount, json)) {
                         countDownLatch.countDown();
@@ -221,8 +220,8 @@ public class PushListenerController {
                         countDownLatch.countDown();
                         return;
                     }
-                    if (BuildVars.LOGS_ENABLED) {
-                        FileLog.d(tag + " " + loc_key);
+                    if (pushType == PUSH_TYPE_FIREBASE) {
+                        PushHealth.INSTANCE.record(currentAccount, PushHealth.Event.RECEIVED, System.currentTimeMillis());
                     }
                     switch (loc_key) {
                         case "MESSAGE_WALLET_TONCONNECT_REQUEST":
@@ -290,12 +289,19 @@ public class PushListenerController {
                                     args[a] = loc_args.getString(a);
                                 }
                             } else {
+                                countDownLatch.countDown();
                                 return;
                             }
-                            if (args.length < 2) return;
+                            if (args.length < 2) {
+                                countDownLatch.countDown();
+                                return;
+                            }
 
                             final String data_url = custom.optString("url");
-                            if (TextUtils.isEmpty(data_url)) return;
+                            if (TextUtils.isEmpty(data_url)) {
+                                countDownLatch.countDown();
+                                return;
+                            }
 
                             final long dialogId = UserObject.OAUTH; // UserConfig.getInstance(currentAccount).getClientUserId();
                             final String messageText = LocaleController.formatString(R.string.BotAuthNotification, args[0], args[1]);
@@ -316,7 +322,6 @@ public class PushListenerController {
                             messageObject.isOauthPush = true;
                             ArrayList<MessageObject> arrayList = new ArrayList<>();
                             arrayList.add(messageObject);
-                            FileLog.d("PushListenerController push OAUTH notification to NotificationsController of " + messageOwner.dialog_id);
                             NotificationsController.getInstance(currentAccount).processNewMessages(arrayList, true, true, countDownLatch);
                             return;
                         }
@@ -350,7 +355,6 @@ public class PushListenerController {
                     if (custom.has("topic_id")) {
                         topicId = custom.getInt("topic_id");
                     }
-                    FileLog.d( "recived push notification {"+ loc_key+ "} chatId " + chat_id + " custom topicId " + topicId);
                     if (custom.has("encryption_id")) {
                         dialogId = DialogObject.makeEncryptedDialogId(custom.getInt("encryption_id"));
                     }
@@ -385,9 +389,6 @@ public class PushListenerController {
                         } else if ("READ_HISTORY".equals(loc_key)) {
                             int max_id = custom.getInt("max_id");
                             final ArrayList<TLRPC.Update> updates = new ArrayList<>();
-                            if (BuildVars.LOGS_ENABLED) {
-                                FileLog.d(tag + " received read notification max_id = " + max_id + " for dialogId = " + dialogId);
-                            }
                             if (channel_id != 0) {
                                 TL_update.TL_updateReadChannelInbox update = new TL_update.TL_updateReadChannelInbox();
                                 update.channel_id = channel_id;
@@ -425,9 +426,6 @@ public class PushListenerController {
                             NotificationsController.getInstance(currentAccount).removeDeletedMessagesFromNotifications(deletedMessages, false);
 
                             MessagesController.getInstance(currentAccount).deleteMessagesByPush(dialogId, ids, channel_id);
-                            if (BuildVars.LOGS_ENABLED) {
-                                FileLog.d(tag + " received " + loc_key + " for dialogId = " + dialogId + " mids = " + TextUtils.join(",", ids));
-                            }
                         } else if ("READ_REACTION".equals(loc_key)) {
                             String messages = custom.getString("messages");
                             String[] messagesArgs = messages.split(",");
@@ -443,9 +441,6 @@ public class PushListenerController {
                             NotificationsController.getInstance(currentAccount).removeDeletedMessagesFromNotifications(deletedMessages, true);
 
                             MessagesController.getInstance(currentAccount).checkUnreadReactions(dialogId, topicId, sparseBooleanArray);
-                            if (BuildVars.LOGS_ENABLED) {
-                                FileLog.d(tag + " received " + loc_key + " for dialogId = " + dialogId + " mids = " + TextUtils.join(",", ids));
-                            }
                         } else if (!TextUtils.isEmpty(loc_key)) {
                             int msg_id;
                             if (custom.has("msg_id")) {
@@ -1433,16 +1428,13 @@ public class PushListenerController {
 
                                         default: {
                                             if (BuildVars.LOGS_ENABLED) {
-                                                FileLog.w("unhandled loc_key = " + loc_key);
+                                                FileLog.w("Unhandled push type");
                                             }
                                             break;
                                         }
                                     }
                                 }
 
-                                if (BuildVars.LOGS_ENABLED) {
-                                    FileLog.d(tag + " received message notification " + loc_key + " for dialogId = " + dialogId + " mid = " + msg_id);
-                                }
                                 if (messageText != null) {
                                     boolean isStoryReaction = loc_key.equals("REACT_STORY") || loc_key.equals("REACT_STORY_HIDDEN");
                                     TLRPC.TL_message messageOwner = new TLRPC.TL_message();
@@ -1502,7 +1494,6 @@ public class PushListenerController {
                                     ArrayList<MessageObject> arrayList = new ArrayList<>();
                                     arrayList.add(messageObject);
                                     canRelease = false;
-                                    FileLog.d("PushListenerController push notification to NotificationsController of " + messageOwner.dialog_id);
                                     if (!messageObject.isStoryReactionPush && !messageObject.isReactionPush && !messageObject.isStoryMentionPush && !messageObject.isStoryPush && !messageObject.isStoryPushHidden && !mention && !pinned && msg_id > 0) {
                                         final long did = dialogId;
                                         final int mid = msg_id;
@@ -1528,19 +1519,18 @@ public class PushListenerController {
                         ConnectionsManager.getInstance(currentAccount).resumeNetworkMaybe();
                         countDownLatch.countDown();
                     } else {
-                        onDecryptError();
+                        onDecryptError(countDownLatch);
                     }
                     if (BuildVars.LOGS_ENABLED) {
-                        FileLog.e("error in loc_key = " + loc_key + " json " + jsonString);
+                        FileLog.e("Push processing failed");
                     }
-                    FileLog.e(e);
                 }
             });
         });
         try {
-            countDownLatch.await();
-        } catch (Throwable ignore) {
-
+            countDownLatch.await(8, TimeUnit.SECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
         }
         if (BuildVars.DEBUG_VERSION) {
             FileLog.d("finished " + tag + " service, time = " + (SystemClock.elapsedRealtime() - receiveTime));
@@ -1763,7 +1753,7 @@ public class PushListenerController {
         return null;
     }
 
-    private static void onDecryptError() {
+    private static void onDecryptError(CountDownLatch countDownLatch) {
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (UserConfig.getInstance(a).isClientActivated()) {
                 ConnectionsManager.onInternalPushReceived(a);
@@ -1785,7 +1775,6 @@ public class PushListenerController {
     public final static class GooglePushListenerServiceProvider implements IPushListenerServiceProvider {
         public final static GooglePushListenerServiceProvider INSTANCE = new GooglePushListenerServiceProvider();
 
-        private Boolean hasServices;
 
         private GooglePushListenerServiceProvider() {}
 
@@ -1801,54 +1790,35 @@ public class PushListenerController {
 
         @Override
         public void onRequestPushToken() {
-            String currentPushString = SharedConfig.pushString;
-            if (!TextUtils.isEmpty(currentPushString)) {
-                if (BuildVars.DEBUG_PRIVATE_VERSION && BuildVars.LOGS_ENABLED) {
-                    FileLog.d("FCM regId = " + currentPushString);
-                }
-            } else {
-                if (BuildVars.LOGS_ENABLED) {
-                    FileLog.d("FCM Registration not found.");
-                }
-            }
+            if (!ApplicationLoader.isFirebaseActive()) return;
+            int request = PushHealth.INSTANCE.requestToken();
             Utilities.globalQueue.postRunnable(() -> {
                 try {
                     SharedConfig.pushStringGetTimeStart = SystemClock.elapsedRealtime();
                     FirebaseApp.initializeApp(ApplicationLoader.applicationContext);
                     FirebaseMessaging.getInstance().getToken()
-                            .addOnCompleteListener(task -> {
-                                SharedConfig.pushStringGetTimeEnd = SystemClock.elapsedRealtime();
-                                if (!task.isSuccessful()) {
-                                    if (BuildVars.LOGS_ENABLED) {
-                                        FileLog.d("Failed to get regid");
-                                    }
-                                    SharedConfig.pushStringStatus = "__FIREBASE_FAILED__";
-                                    PushListenerController.sendRegistrationToServer(getPushType(), null);
-                                    return;
-                                }
-                                String token = task.getResult();
-                                if (!TextUtils.isEmpty(token)) {
-                                    PushListenerController.sendRegistrationToServer(getPushType(), token);
-                                }
-                            });
-                } catch (Throwable e) {
-                    FileLog.e(e);
+                            .addOnCompleteListener(task -> finish(request, task.isSuccessful() ? task.getResult() : null));
+                } catch (RuntimeException unavailable) {
+                    AndroidUtilities.runOnUIThread(() -> finish(request, null));
                 }
             });
         }
 
+        private void finish(int request, String token) {
+            boolean success = !TextUtils.isEmpty(token);
+            if (!ApplicationLoader.isFirebaseActive() || !PushHealth.INSTANCE.finishRequest(request, success)) return;
+            SharedConfig.pushStringGetTimeEnd = SystemClock.elapsedRealtime();
+            SharedConfig.pushStringStatus = success ? "" : "__FIREBASE_FAILED__";
+            sendRegistrationToServer(getPushType(), success ? token : null);
+        }
+
         @Override
         public boolean hasServices() {
-            if (hasServices == null) {
-                try {
-                    int resultCode = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(ApplicationLoader.applicationContext);
-                    hasServices = resultCode == ConnectionResult.SUCCESS;
-                } catch (Exception e) {
-                    FileLog.e(e);
-                    hasServices = false;
-                }
+            try {
+                return GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(ApplicationLoader.applicationContext) == ConnectionResult.SUCCESS;
+            } catch (RuntimeException unavailable) {
+                return false;
             }
-            return hasServices;
         }
     }
 }

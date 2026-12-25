@@ -361,6 +361,7 @@ public class MessagesController extends BaseController implements NotificationCe
     public boolean updatingState;
     public boolean firstGettingTask;
     public boolean registeringForPush;
+    private int pushRequest;
     private long lastPushRegisterSendTime;
     private boolean resetingDialogs;
     private TLRPC.TL_messages_peerDialogs resetDialogsPinned;
@@ -4599,6 +4600,7 @@ public class MessagesController extends BaseController implements NotificationCe
         lastStatusUpdateTime = 0;
         offlineSent = false;
         registeringForPush = false;
+        pushRequest++;
         getDifferenceFirstSync = true;
         uploadingAvatar = null;
         uploadingWallpaper = null;
@@ -14295,7 +14297,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void unregistedPush() {
-        if (getUserConfig().registeredForPush && SharedConfig.pushString.length() == 0) {
+        if (getUserConfig().registeredForPush && !TextUtils.isEmpty(SharedConfig.pushString)) {
             TL_account.unregisterDevice req = new TL_account.unregisterDevice();
             req.token = SharedConfig.pushString;
             req.token_type = SharedConfig.pushType;
@@ -14312,6 +14314,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void performLogout(int type) {
+        pushRequest++;
+        registeringForPush = false;
+        PushHealth.INSTANCE.clear(currentAccount);
         if (type == 1) {
             GramWalletStorage.wipeForUser(ApplicationLoader.applicationContext, currentAccount, getUserConfig().getClientUserId());
             unregistedPush();
@@ -14370,6 +14375,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void registerForPush(@PushListenerController.PushType int pushType, String regid) {
+        if (pushType == PushListenerController.PUSH_TYPE_FIREBASE && !ApplicationLoader.isFirebaseActive()) return;
         if (TextUtils.isEmpty(regid) || registeringForPush || getUserConfig().getClientUserId() == 0) {
             return;
         }
@@ -14377,6 +14383,9 @@ public class MessagesController extends BaseController implements NotificationCe
             return;
         }
         registeringForPush = true;
+        final long owner = getUserConfig().getClientUserId();
+        final int request = ++pushRequest;
+        PushHealth.INSTANCE.record(currentAccount, PushHealth.Event.REGISTERING, System.currentTimeMillis());
         lastPushRegisterSendTime = SystemClock.elapsedRealtime();
         if (SharedConfig.pushAuthKey == null) {
             SharedConfig.pushAuthKey = new byte[256];
@@ -14393,23 +14402,22 @@ public class MessagesController extends BaseController implements NotificationCe
             if (a != currentAccount && userConfig.isClientActivated()) {
                 long uid = userConfig.getClientUserId();
                 req.other_uids.add(uid);
-                if (BuildVars.LOGS_ENABLED) {
-                    FileLog.d("add other uid = " + uid + " for account " + currentAccount);
-                }
             }
         }
-        getConnectionsManager().sendRequest(req, (response, error) -> {
-            if (response instanceof TLRPC.TL_boolTrue) {
-                if (BuildVars.LOGS_ENABLED) {
-                    FileLog.d("account " + currentAccount + " registered for push, push type: " + pushType);
-                }
-                getUserConfig().registeredForPush = true;
-                SharedConfig.pushString = regid;
-                SharedConfig.pushType = pushType;
-                getUserConfig().saveConfig(false);
+        getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (request != pushRequest) return;
+            registeringForPush = false;
+            if (owner != getUserConfig().getClientUserId()) return;
+            if (!regid.equals(SharedConfig.pushString) || pushType != SharedConfig.pushType) {
+                registerForPush(SharedConfig.pushType, SharedConfig.pushString);
+                return;
             }
-            AndroidUtilities.runOnUIThread(() -> registeringForPush = false);
-        });
+            boolean registered = response instanceof TLRPC.TL_boolTrue;
+            PushHealth.INSTANCE.record(currentAccount, registered ? PushHealth.Event.REGISTERED : PushHealth.Event.REJECTED,
+                    System.currentTimeMillis());
+            getUserConfig().registeredForPush = registered;
+            getUserConfig().saveConfig(false);
+        }));
     }
 
     public void loadCurrentState() {

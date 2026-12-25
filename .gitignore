@@ -7,6 +7,7 @@ __pycache__/
 *.p12
 .env
 /rust/target/
+.kotlin/
 .gradle/
 build/
 obj/

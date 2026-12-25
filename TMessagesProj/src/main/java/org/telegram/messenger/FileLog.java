@@ -31,6 +31,7 @@ import org.telegram.messenger.time.FastDateFormat;
 import org.telegram.messenger.video.MediaCodecVideoConvertor;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLObject;
+import org.telegram.tgnet.tl.TL_account;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.Components.AnimatedFileDrawable;
 import org.telegram.ui.LaunchActivity;
@@ -126,6 +127,7 @@ public class FileLog {
         if (!BuildVars.DEBUG_PRIVATE_VERSION || !BuildVars.LOGS_ENABLED || request == null) {
             return;
         }
+        if (request instanceof TL_account.registerDevice || request instanceof TL_account.unregisterDevice) return;
         String requestSimpleName = request.getClass().getSimpleName();
         if (error == null && ("TL_upload_getFile".equals(requestSimpleName) || "TL_upload_getWebFile".equals(requestSimpleName))) {
             return;

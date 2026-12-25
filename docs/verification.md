@@ -25,3 +25,25 @@ Sampel pertama Windows, JDK 21, Rust release, `LocalNameFilterTest`, 50 pemanasa
 | 600 | 100,4 | 2591,9 |
 
 Sampel host berfluktuasi. Belum ada pengukuran Android. Bandingkan `MessagesStorage.localSearch` dan waktu ketikan sampai hasil tampil di perangkat yang sama, masing-masing dengan 50, 200, 600 dialog dan jeda asli. Periksa hasil identik, kueri lama, akun berganti, transliterasi, emoji dan duplikat. Pertahankan default nonaktif hingga p95 lokal pada 600 membaik sedikitnya 10% tanpa regresi daftar kecil atau waktu total. Periksa APK uji memiliki `lib/<abi>/libmiuix_search.so` untuk empat ABI serta JNI termuat pada perangkat.
+
+## Push dan akun
+
+Jalankan dari akar repositori dengan JDK 21 dan Python 3:
+
+```sh
+python -m unittest discover -s tests
+javac -d build/test TMessagesProj/src/main/java/org/telegram/messenger/PushHealth.java tests/PushHealthTest.java
+java -ea -cp build/test PushHealthTest
+cargo test --locked --manifest-path rust/Cargo.toml
+```
+
+Hasil lokal: pustaka UI debug dan tiga tes Kotlin lulus. Tes Rust dan JVM memeriksa pencocokan, hasil lama, fallback dan JNI. `llvm-nm` menemukan ekspor `LocalNameFilter_nativeMatch` untuk arm64-v8a, armeabi-v7a, x86 dan x86_64. Tes JVM `PushHealthTest` memeriksa status per akun, pergantian permintaan token dan izin. Pemeriksaan Python atas sumber mendeteksi pola log sensitif dan perubahan jalur listener. Pengujian tersebut belum membuktikan pengiriman dari server.
+
+`PushHealth.INSTANCE` menyimpan status sementara selama proses berjalan. Periksa `available()`, `permitted()`, `token()`, `registration(account)` dan `lastPush(account)` di debugger. Izin diperbarui saat inisialisasi dan penerimaan pesan. `READY` berarti Firebase menyediakan token. `REGISTERED` berarti Telegram mengonfirmasi pendaftaran akun. `lastPush` berubah saat payload FCM dikenali untuk akun aktif, termasuk saat chat dibisukan. Jangan merekam token, isi pesan, identitas akun atau kunci di hasil pengujian.
+
+**Rilis ditahan.** Konfigurasi pengembang untuk Telegram dan Firebase belum tersedia, ADB tidak mendeteksi perangkat. Periksa manifest gabungan, paket dan sumber daya Firebase setelah APK tersedia. Lakukan uji berikut menggunakan dua akun uji dengan persetujuan pemilik dan pengirim Telegram yang terverifikasi:
+
+1. Kirim dari perangkat kedua saat aplikasi terbuka, di latar belakang dan setelah proses dihentikan sistem. Bedakan dari penghentian paksa oleh pengguna. Pastikan waktu push berubah dan hanya ada satu notifikasi sesuai preferensi, termasuk jika callback berulang.
+2. Ketuk notifikasi untuk masing-masing akun dan periksa akun serta chat tujuan. Ulangi untuk chat yang dibisukan dan izin notifikasi yang ditolak. Hormati pengaturan channel Android.
+3. Uji pembaruan token, logout ketika pendaftaran masih berjalan, lalu login dengan akun lain. Periksa status akun lama hilang, akun lain tetap aktif dan notifikasi lama berhenti.
+4. Uji perangkat tanpa Play Services. Periksa aplikasi tetap dapat tersambung dan menyinkronkan pesan melalui mekanisme bawaan. Periksa log lokal tanpa menyalin payload atau token.

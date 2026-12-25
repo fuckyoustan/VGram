@@ -10,6 +10,14 @@ from Tools.firebase_config import validate
 
 
 class FirebaseConfigTest(unittest.TestCase):
+    def test_native_build_does_not_inherit_ci_secrets(self):
+        script = Path('TMessagesProj/build.gradle').read_text(encoding='utf8')
+        task = script.split("tasks.register('buildRustSearch'", 1)[1].split("commandLine 'cargo'", 1)[0]
+        self.assertIn('setEnvironment(', task)
+        self.assertIn('findAll', task)
+        self.assertNotIn('ORG_GRADLE_PROJECT_', task)
+        self.assertNotIn('GOOGLE_SERVICES_JSON', task)
+
     def test_package(self):
         package = 'com.telegrammiuix.beta'
         data = {'client': [{'client_info': {'android_client_info': {'package_name': package}}}]}

@@ -118,6 +118,15 @@ public class ApplicationLoader extends Application {
         return PushListenerController.GooglePushListenerServiceProvider.INSTANCE;
     }
 
+    public static boolean isFirebaseActive() {
+        return PushHealth.accepts(getPushProvider().getPushType(), PushListenerController.PUSH_TYPE_FIREBASE);
+    }
+
+    public static void refreshPushEnvironment() {
+        PushHealth.INSTANCE.environment(getPushProvider().hasServices(),
+                androidx.core.app.NotificationManagerCompat.from(applicationContext).areNotificationsEnabled());
+    }
+
     public static String getApplicationId() {
         return applicationLoaderInstance.onGetApplicationId();
     }
@@ -427,7 +436,8 @@ public class ApplicationLoader extends Application {
 
     private void initPushServices() {
         AndroidUtilities.runOnUIThread(() -> {
-            if (getPushProvider().hasServices()) {
+            refreshPushEnvironment();
+            if (PushHealth.INSTANCE.available()) {
                 getPushProvider().onRequestPushToken();
             } else {
                 if (BuildVars.LOGS_ENABLED) {

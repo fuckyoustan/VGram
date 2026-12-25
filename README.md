@@ -1,46 +1,22 @@
-## Telegram messenger for Android
+# Miuix Chat untuk Android
 
-[Telegram](https://telegram.org) is a messaging app with a focus on speed and security. It’s superfast, simple and free.
-This repo contains the official source code for [Telegram App for Android](https://play.google.com/store/apps/details?id=org.telegram.messenger).
+Klien tidak resmi yang menggunakan API Telegram. Fork ini mempertahankan login, penyimpanan akun, sinkronisasi, navigasi dan notifikasi Telegram Android. Tema Miuix mencakup daftar chat dan percakapan. Penyaringan nama lewat Rust masih dalam pengujian dan nonaktif secara bawaan.
 
-## Creating your Telegram Application
+**Status: pengembangan.** Pengiriman FCM dari Telegram belum terverifikasi. Lihat [hasil pengujian dan syarat rilis](docs/verification.md).
 
-We welcome all developers to use our API and source code to create applications on our platform.
-There are several things we require from **all developers** for the moment.
+## Menyiapkan build
 
-1. [**Obtain your own api_id**](https://core.telegram.org/api/obtaining_api_id) for your application.
-2. Please **do not** use the name Telegram for your app — or make sure your users understand that it is unofficial.
-3. Kindly **do not** use our standard logo (white paper plane in a blue circle) as your app's logo.
-3. Please study our [**security guidelines**](https://core.telegram.org/mtproto/security_guidelines) and take good care of your users' data and privacy.
-4. Please remember to publish **your** code too in order to comply with the licences.
+1. Jalankan `git submodule update --init --recursive --depth 1` dari akar fork. Pada Windows, aktifkan jalur panjang Git untuk checkout ini bila diperlukan. Gunakan JDK 21, Android SDK 36, Build Tools 36.0.0, NDK 27.2.12479018 dan CMake 3.22.1. Minimum Android API 23.
+2. Untuk menguji tema tanpa akun atau Firebase, jalankan `./gradlew -p miuix-ui testDebugUnitTest assembleDebug`. Modul mandiri memakai AGP 9.1.1. Proyek Telegram memakai AGP 9.5.2. Di PowerShell tanpa `gradlew.bat`, jalankan `java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain` dengan argumen yang sama.
+3. Dapatkan [API ID dan hash aplikasi sendiri](https://core.telegram.org/api/obtaining_api_id). Isi `TG_API_ID` dan `TG_API_HASH` di `~/.gradle/gradle.properties` pribadi. `MAPS_API_KEY` diperlukan untuk integrasi Google Maps. Nilai klien yang dikemas dalam APK bisa diekstrak.
+4. Daftarkan `com.telegrammiuix.beta` dan `com.telegrammiuix` di [Firebase](https://console.firebase.google.com/). Tempatkan konfigurasi klien di `TMessagesProj_App/google-services.json`. Periksa dengan `python Tools/firebase_config.py com.telegrammiuix.beta`. Jangan gunakan kunci server atau berkas akun layanan. Pastikan pengirim di sisi Telegram dapat mengirim ke proyek Firebase ini sesuai [dokumentasi push](https://core.telegram.org/api/push-updates).
+5. Jalankan `./gradlew :TMessagesProj_App:assembleAfatDebug`. Workflow manual `apk.yml` membaca rahasia CI `TG_API_ID`, `TG_API_HASH`, `GOOGLE_SERVICES_JSON`. Untuk build rilis, gunakan properti privat `RELEASE_STORE_FILE` (jalur absolut), `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, dan `RELEASE_KEY_PASSWORD` milik pengembang.
 
-### API, Protocol documentation
+Untuk menguji Rust, pasang `cargo-ndk` 4.1.2 dan target `aarch64-linux-android`, `armv7-linux-androideabi`, `i686-linux-android`, `x86_64-linux-android`. Atur `ANDROID_NDK_HOME` lalu tambahkan `-PMIUIX_RUST_SEARCH=true` pada perintah build. Gunakan `-PMIUIX_UI=false` pada instalasi bersih untuk pembanding tampilan.
 
-Telegram API manuals: https://core.telegram.org/api
+## Sumber dan lisensi
 
-MTproto protocol manuals: https://core.telegram.org/mtproto
-
-### Compilation Guide
-
-**Note**: In order to support [reproducible builds](https://core.telegram.org/reproducible-builds), this repo contains dummy release.keystore,  google-services.json and filled variables inside BuildVars.java. Before publishing your own APKs please make sure to replace all these files with your own.
-
-You will require Android Studio 2025.1.4, Android NDK 27.2.12479018 and Android SDK 36.
-
-1. Clone the Telegram source code with its submodules:
-   ```bash
-   git clone --recursive --shallow-submodules https://github.com/DrKLO/Telegram.git Telegram
-   ```
-   In case you forgot the `--recursive` flag, change to the `Telegram` directory and run:
-   ```bash
-   git submodule init && git submodule update --init --recursive --depth=1
-   ```
-2. Copy your release.keystore into TMessagesProj/config
-3. Fill out RELEASE_KEY_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_STORE_PASSWORD in gradle.properties to access your  release.keystore
-4.  Go to https://console.firebase.google.com/, create two android apps with application IDs org.telegram.messenger and org.telegram.messenger.beta, turn on firebase messaging and download google-services.json, which should be copied to the same folder as TMessagesProj.
-5. Open the project in the Studio (note that it should be opened, NOT imported).
-6. Fill out values in TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java – there’s a link for each of the variables showing where and which data to obtain.
-7. You are ready to compile Telegram.
-
-### Localization
-
-We moved all translations to https://translations.telegram.org/en/android/. Please use it.
+- [Telegram Android 13.4.6](https://github.com/TelegramMessenger/Telegram-Android/tree/4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7), Nikolai Kudashov dan kontributor, [GNU GPL](LICENSE). Pertahankan atribusi dan sediakan kode sumber lengkap yang sesuai dengan setiap APK yang dibagikan, termasuk perubahan fork dan instruksi build.
+- [Miuix Compose 0.8.7](https://github.com/compose-miuix-ui/miuix/tree/v0.8.7) dipilih untuk dukungan SDK 23/36. Pertahankan pemberitahuan lisensi Miuix dan dependensi lain saat distribusi.
+- [tgclient](https://github.com/dikafarabian/tgclient/tree/2a72b0f27ccdc0da0f8e14df9f3bd5035db54cfe) menjadi acuan konfigurasi dan diagnostik FCM. [entinyGram](https://github.com/entinyGram/android) menjadi referensi fitur lanjutan. Tampilan mengacu pada Miuix.
+- Sebelum distribusi, periksa [ketentuan API Telegram](https://core.telegram.org/api/terms) dan [panduan keamanan](https://core.telegram.org/mtproto/security_guidelines).

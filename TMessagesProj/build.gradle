@@ -133,6 +133,11 @@ if (rustSearch) {
         workingDir rootProject.file('rust')
         inputs.files(rootProject.file('rust/Cargo.lock'), rootProject.file('rust/Cargo.toml'), rootProject.fileTree('rust/src'))
         outputs.dir rootProject.file('rust/target/jniLibs')
+        def toolPaths = ['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT',
+                         'TEMP', 'TMP', 'TMPDIR', 'LOCALAPPDATA', 'APPDATA', 'PROGRAMFILES', 'PROGRAMFILES(X86)',
+                         'ANDROID_HOME', 'ANDROID_SDK_ROOT', 'ANDROID_NDK_HOME', 'ANDROID_NDK_ROOT',
+                         'CARGO_HOME', 'RUSTUP_HOME', 'RUSTUP_TOOLCHAIN', 'LANG', 'LC_ALL']
+        setEnvironment(System.getenv().findAll { key, value -> key.toUpperCase(Locale.ROOT) in toolPaths })
         commandLine 'cargo', 'ndk', '-t', 'arm64-v8a', '-t', 'armeabi-v7a', '-t', 'x86', '-t', 'x86_64',
                 '--platform', '23', '-o', 'target/jniLibs', 'build', '--locked', '--release'
     }

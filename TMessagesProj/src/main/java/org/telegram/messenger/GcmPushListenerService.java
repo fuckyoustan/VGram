@@ -13,30 +13,24 @@ import androidx.annotation.NonNull;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 
-import java.util.Map;
-
 public class GcmPushListenerService extends FirebaseMessagingService {
 
     @Override
     public void onMessageReceived(RemoteMessage message) {
-        String from = message.getFrom();
-        Map<String, String> data = message.getData();
-        long time = message.getSentTime();
-
-        if (BuildVars.LOGS_ENABLED) {
-            FileLog.d("FCM received data: " + data + " from: " + from);
-        }
-
-        PushListenerController.processRemoteMessage(PushListenerController.PUSH_TYPE_FIREBASE, data.get("p"), time);
+        if (!ApplicationLoader.isFirebaseActive()) return;
+        String payload = message.getData().get("p");
+        if (payload == null || payload.isEmpty()) return;
+        ApplicationLoader.refreshPushEnvironment();
+        PushListenerController.processRemoteMessage(PushListenerController.PUSH_TYPE_FIREBASE, payload, message.getSentTime());
     }
 
     @Override
     public void onNewToken(@NonNull String token) {
         AndroidUtilities.runOnUIThread(() -> {
-            if (BuildVars.LOGS_ENABLED) {
-                FileLog.d("Refreshed FCM token: " + token);
-            }
+            if (!ApplicationLoader.isFirebaseActive() || token.isEmpty()) return;
             ApplicationLoader.postInitApplication();
+            PushHealth.INSTANCE.refreshed();
+            SharedConfig.pushStringStatus = "";
             PushListenerController.sendRegistrationToServer(PushListenerController.PUSH_TYPE_FIREBASE, token);
         });
     }
