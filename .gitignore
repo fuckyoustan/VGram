@@ -1,4 +1,12 @@
 .idea/
+.superpowers/
+__pycache__/
+**/google-services.json
+*.keystore
+*.jks
+*.p12
+.env
+/rust/target/
 .gradle/
 build/
 obj/

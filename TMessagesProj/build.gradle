@@ -157,6 +157,10 @@ android {
 
     defaultConfig {
         minSdk 23
+        def apiId = providers.gradleProperty('TG_API_ID').getOrElse('')
+        def apiHash = providers.gradleProperty('TG_API_HASH').getOrElse('')
+        buildConfigField 'int', 'TG_APP_ID', apiId ==~ /[1-9][0-9]{0,8}/ ? apiId : '0'
+        buildConfigField 'String', 'TG_APP_HASH', apiHash ==~ /[a-fA-F0-9]{32}/ ? '"' + apiHash + '"' : '""'
 
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
 
@@ -265,7 +269,6 @@ def getProps(String propName) {
         return "";
     }
 }
-apply plugin: 'com.google.gms.google-services'
 
 task checkVisibility {
     doFirst {

@@ -45,18 +45,13 @@ android {
     }
 
     signingConfigs {
-        debug {
-            storeFile file("../TMessagesProj/config/release.keystore")
-            storePassword RELEASE_STORE_PASSWORD
-            keyAlias RELEASE_KEY_ALIAS
-            keyPassword RELEASE_KEY_PASSWORD
-        }
-
         release {
-            storeFile file("../TMessagesProj/config/release.keystore")
-            storePassword RELEASE_STORE_PASSWORD
-            keyAlias RELEASE_KEY_ALIAS
-            keyPassword RELEASE_KEY_PASSWORD
+            if (project.hasProperty('RELEASE_STORE_FILE')) {
+                storeFile file(project.property('RELEASE_STORE_FILE'))
+                storePassword project.findProperty('RELEASE_STORE_PASSWORD')
+                keyAlias project.findProperty('RELEASE_KEY_ALIAS')
+                keyPassword project.findProperty('RELEASE_KEY_PASSWORD')
+            }
         }
     }
 
@@ -146,6 +141,7 @@ android {
     defaultConfig {
         minSdk 23
         targetSdk 36
+        manifestPlaceholders.miuixMapsKey = providers.gradleProperty('MAPS_API_KEY').getOrElse('')
         versionName APP_VERSION_NAME
         ndkVersion "27.2.12479018"
 
@@ -178,3 +174,30 @@ telegramApp {
 }
 
 apply plugin: 'com.google.gms.google-services'
+
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    def suffix = variant.name.capitalize()
+    def appId = variant.applicationId
+    def debug = variant.buildType == 'debug'
+    def signed = ['RELEASE_STORE_FILE','RELEASE_STORE_PASSWORD','RELEASE_KEY_ALIAS','RELEASE_KEY_PASSWORD'].every { project.findProperty(it) }
+    def apiReady = providers.gradleProperty('TG_API_ID').getOrElse('') ==~ /[1-9][0-9]{0,8}/ &&
+                   providers.gradleProperty('TG_API_HASH').getOrElse('') ==~ /[a-fA-F0-9]{32}/
+    def checkConfig = tasks.register("validate${suffix}MiuixConfig") {
+        def json = file('google-services.json')
+        doLast {
+            if (!apiReady) throw new GradleException('Set TG_API_ID and TG_API_HASH in private Gradle properties.')
+            if (!debug && !signed) throw new GradleException('Configure your own RELEASE_STORE_FILE and signing credentials.')
+            if (!json.isFile()) throw new GradleException('Missing TMessagesProj_App/google-services.json')
+            def config
+            try { config = new groovy.json.JsonSlurper().parse(json) }
+            catch (Exception ignored) { throw new GradleException('Invalid google-services.json') }
+            if (!(config instanceof Map) || config.containsKey('private_key') || config.type == 'service_account' ||
+                    !config.client?.any { it?.client_info?.android_client_info?.package_name == appId.get() }) {
+                throw new GradleException("Expected Firebase Android client for ${appId.get()}")
+            }
+        }
+    }
+    tasks.configureEach {
+        if (name in ["pre${suffix}Build".toString(), "process${suffix}GoogleServices".toString()]) dependsOn checkConfig
+    }
+}

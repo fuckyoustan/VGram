@@ -1,4 +1,13 @@
 pluginManagement {
+    if (gradle.startParameter.taskNames.any { it ==~ /(:?TMessagesProj_App:)?(assemble|bundle|install)(Bundle)?Afat(Debug|Release)/ }) {
+        if (!(providers.gradleProperty('TG_API_ID').getOrElse('') ==~ /[1-9][0-9]{0,8}/) ||
+            !(providers.gradleProperty('TG_API_HASH').getOrElse('') ==~ /[a-fA-F0-9]{32}/)) {
+            throw new GradleException('Set TG_API_ID and TG_API_HASH in private Gradle properties.')
+        }
+        if (!file('TMessagesProj_App/google-services.json').isFile()) {
+            throw new GradleException('Missing TMessagesProj_App/google-services.json')
+        }
+    }
     // media3 (TMessagesProj_Modules/media, Telegram's fork) is an included build since 1.11.
     includeBuild('TMessagesProj_Modules/media/build-logic-settings')
 }
@@ -9,10 +18,6 @@ plugins {
 
 include ':TMessagesProj'
 include ':TMessagesProj_App'
-include ':TMessagesProj_AppHuawei'
-include ':TMessagesProj_AppHockeyApp'
-include ':TMessagesProj_AppStandalone'
-include ':TMessagesProj_AppTests'
 // Third-party modules, kept in TMessagesProj_Modules (media3 is an included build there, below).
 include ':TMessagesProj_Modules:webrtc'
 include ':TMessagesProj_Modules:jlatexmath'
