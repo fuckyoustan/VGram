@@ -46,6 +46,7 @@ configurations.all {
 }
 
 dependencies {
+    implementation project(':miuix-ui')
     testImplementation 'junit:junit:4.13.2'
     implementation 'androidx.core:core:1.16.0'
     // Used directly (MutableIntList etc.). Since AGP 9 the compile classpath is no longer aligned
@@ -160,6 +161,7 @@ android {
         def apiId = providers.gradleProperty('TG_API_ID').getOrElse('')
         def apiHash = providers.gradleProperty('TG_API_HASH').getOrElse('')
         buildConfigField 'int', 'TG_APP_ID', apiId ==~ /[1-9][0-9]{0,8}/ ? apiId : '0'
+        buildConfigField 'boolean', 'MIUIX_UI', providers.gradleProperty('MIUIX_UI').getOrElse('true').toBoolean().toString()
         buildConfigField 'String', 'TG_APP_HASH', apiHash ==~ /[a-fA-F0-9]{32}/ ? '"' + apiHash + '"' : '""'
 
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']

@@ -1,0 +1,44 @@
+import com.telegrammiuix.ui.resolveColor
+import java.io.File
+import kotlin.math.pow
+import org.junit.Assert.*
+import org.junit.Test
+
+class PaletteTest {
+    @Test fun precedence() {
+        assertEquals(1, resolveColor(1, 2, 3))
+        assertEquals(2, resolveColor(null, 2, 3))
+        assertEquals(3, resolveColor(null, null, 3))
+    }
+
+    private fun luminance(hex: String): Double {
+        val rgb = hex.removePrefix("#").toInt(16)
+        fun linear(shift: Int): Double {
+            val c = (rgb shr shift and 255) / 255.0
+            return if (c <= .04045) c / 12.92 else ((c + .055) / 1.055).pow(2.4)
+        }
+        return .2126 * linear(16) + .7152 * linear(8) + .0722 * linear(0)
+    }
+
+    @Test fun contrast() {
+        for (mode in listOf("day", "night")) {
+            val colors = File("../TMessagesProj/src/main/assets/miuix$mode.attheme")
+                .readLines().associate { it.substringBefore('=') to luminance(it.substringAfter('=')) }
+            fun check(background: String, vararg keys: String) {
+                for (key in keys) {
+                    val a = colors.getValue(background)
+                    val b = colors.getValue(key)
+                    val ratio = (maxOf(a,b) + .05) / (minOf(a,b) + .05)
+                    assertTrue("$mode $key on $background: $ratio", ratio >= 4.5)
+                }
+            }
+            check("actionBarDefault", "actionBarDefaultTitle", "actionBarDefaultSubtitle", "actionBarDefaultIcon")
+            check("windowBackgroundWhite", "chats_name", "chats_message", "chats_date", "actionBarTabActiveText", "actionBarTabUnactiveText")
+            check("chats_unreadCounter", "chats_unreadCounterText")
+            check("chat_messagePanelBackground", "chat_messagePanelText", "chat_messagePanelHint")
+            for (dir in listOf("in", "out")) {
+                check("chat_${dir}Bubble", "chat_messageText" + dir.replaceFirstChar { it.uppercaseChar() }, "chat_${dir}TimeText")
+            }
+        }
+    }
+}

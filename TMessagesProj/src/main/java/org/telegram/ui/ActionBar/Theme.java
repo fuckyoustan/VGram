@@ -3811,6 +3811,9 @@ public class Theme {
         themes.add(themeInfo);
         themesDict.put("Night", themeInfo);
 
+        ThemeInfo miuixDay = registerMiuix(false);
+        ThemeInfo miuixNight = registerMiuix(true);
+
         String themesString = themeConfig.getString("themes2", null);
 
         int remoteVersion = themeConfig.getInt("remote_version", 0);
@@ -3860,6 +3863,11 @@ public class Theme {
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
         try {
             final ThemeInfo themeDarkBlue = themesDict.get("Dark Blue");
+            if (org.telegram.messenger.BuildConfig.MIUIX_UI && !preferences.contains("theme") &&
+                    !preferences.contains("nighttheme") && !themeConfig.contains("lastDayTheme") &&
+                    !themeConfig.contains("lastDarkTheme")) {
+                preferences.edit().putString("theme", miuixDay.name).putString("nighttheme", miuixNight.name).apply();
+            }
 
             String theme = preferences.getString("theme", null);
             if ("Default".equals(theme)) {
@@ -5231,6 +5239,21 @@ public class Theme {
         hasPreviousTheme = false;
         isApplyingAccent = false;
         previousTheme = null;
+    }
+
+    private static ThemeInfo registerMiuix(boolean dark) {
+        ThemeInfo info = new ThemeInfo();
+        info.name = dark ? "Miuix Night" : "Miuix Day";
+        info.assetName = dark ? "miuixnight.attheme" : "miuixday.attheme";
+        info.isDark = dark ? ThemeInfo.DARK : ThemeInfo.LIGHT;
+        info.sortIndex = dark ? 6 : 5;
+        info.previewBackgroundColor = dark ? 0xff101113 : 0xfff0f2f5;
+        info.previewInColor = dark ? 0xff242629 : 0xffffffff;
+        info.previewOutColor = dark ? 0xff193b65 : 0xffdcebff;
+        info.setAccentColorOptions(new int[]{dark ? 0xff8bbeff : 0xff005bc2});
+        themes.add(info);
+        themesDict.put(info.name, info);
+        return info;
     }
 
     private static void sortThemes() {
@@ -7302,7 +7325,18 @@ public class Theme {
 
     public static SparseIntArray getThemeFileValues(File file, String assetName, String[] wallpaperLink) {
         FileInputStream stream = null;
-        SparseIntArray stringMap = new SparseIntArray();
+        SparseIntArray stringMap;
+        if ("miuixnight.attheme".equals(assetName) || "miuixday.attheme".equals(assetName)) {
+            stringMap = getThemeFileValues(null, assetName.substring(5), null);
+            stringMap.delete(key_chat_outBubbleGradient1);
+            stringMap.delete(key_chat_outBubbleGradient2);
+            stringMap.delete(key_chat_outBubbleGradient3);
+            stringMap.delete(key_chat_wallpaper_gradient_to1);
+            stringMap.delete(key_chat_wallpaper_gradient_to2);
+            stringMap.delete(key_chat_wallpaper_gradient_to3);
+        } else {
+            stringMap = new SparseIntArray();
+        }
         try {
             byte[] bytes = new byte[1024];
             int currentPosition = 0;
