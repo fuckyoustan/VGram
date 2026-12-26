@@ -38,7 +38,12 @@ class PaletteTest {
             check("windowBackgroundWhite", "chats_name", "chats_message", "chats_date", "actionBarTabActiveText", "actionBarTabUnactiveText")
             check("chats_unreadCounter", "chats_unreadCounterText")
             check("chat_messagePanelBackground", "chat_messagePanelText", "chat_messagePanelHint")
+            check("chat_serviceBackground", "chat_serviceText")
+            check("chat_messagePanelBackground", "chat_messagePanelVoiceDuration")
             for (dir in listOf("in", "out")) {
+                check("chat_${dir}Bubble", "chat_${dir}ReplyNameText", "chat_${dir}ReplyMessageText",
+                    "chat_${dir}AudioDurationText", "chat_${dir}VoiceSeekbarFill")
+                check("chat_${dir}ReactionButtonBackground", "chat_${dir}ReactionButtonText")
                 check("chat_${dir}Bubble", "chat_messageText" + dir.replaceFirstChar { it.uppercaseChar() }, "chat_${dir}TimeText")
             }
         }
