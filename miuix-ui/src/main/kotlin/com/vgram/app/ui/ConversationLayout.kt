@@ -7,6 +7,14 @@ object ConversationLayout {
     const val SEND = 3
 
     @JvmStatic
+    fun headerControlsWidth(target: Int, avatar: Boolean, timer: Boolean): Int =
+        (if (avatar) target else 0) + (if (timer) target else 0)
+
+    @JvmStatic
+    fun headerHeight(minimum: Int, title: Int, subtitle: Int, padding: Int): Int =
+        maxOf(minimum, title + subtitle + padding)
+
+    @JvmStatic
     fun titleLeft(width: Int, left: Int, right: Int, title: Int): Int {
         val start = left.coerceAtLeast(0)
         val centered = (width - title) / 2

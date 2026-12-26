@@ -4949,7 +4949,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         sendButton.setAlpha(0.0f);
         sendButtonContainer.addView(sendButton, LayoutHelper.createFrame(100, DEFAULT_HEIGHT, Gravity.RIGHT | Gravity.BOTTOM));
         sendButton.setOnClickListener(view -> {
-            if ((messageSendPreview != null && messageSendPreview.isShowing()) || (runningAnimationAudio != null && runningAnimationAudio.isRunning()) || moveToSendStateRunnable != null) {
+            if (isStreamingActionActive() || (messageSendPreview != null && messageSendPreview.isShowing()) || (runningAnimationAudio != null && runningAnimationAudio.isRunning()) || moveToSendStateRunnable != null) {
                 return;
             }
             sendMessage();
@@ -4960,6 +4960,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         sendButtonBlockedByTypingView = new SendButtonBlockedByTypingView(context, resourcesProvider);
+        sendButtonBlockedByTypingView.setContentDescription(getString(R.string.Stop));
         sendButtonBlockedByTypingView.setVisibility(View.INVISIBLE);
         sendButtonBlockedByTypingView.setOnClickListener(v -> {
             if (streamingState == BotForumHelper.SteamingSendButtonState.STOP) {
@@ -5067,7 +5068,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public void setOnSendButtonLongClick(OnLongClickListener listener) {
-        sendButton.setOnLongClickListener(listener != null ? listener : this::onSendLongClick);
+        sendButton.setOnLongClickListener(v -> !isStreamingActionActive() && (listener != null ? listener.onLongClick(v) : onSendLongClick(v)));
     }
 
     public long getStarsPrice() {
@@ -5134,10 +5135,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             public void setTranslationX(float translationX) {
                 innerTranslationX = translationX;
                 super.setTranslationX(
-                    dp(-DEFAULT_HEIGHT) +
+                    -dp(inputButtonSize()) +
                     innerTranslationX + attachLayoutPaddingTranslationX + attachLayoutTranslationX +
-                    dp(giftButton != null && giftButton.getVisibility() == View.VISIBLE ? -DEFAULT_HEIGHT : 0) * (giftButton == null ? 0 : giftButton.getAlpha()) +
-                    dp(botButton != null && botButton.getVisibility() == VISIBLE ? -DEFAULT_HEIGHT : 0) * (botButton == null ? 0 : botButton.getAlpha())
+                    (giftButton != null && giftButton.getVisibility() == VISIBLE ? -dp(inputButtonSize()) * giftButton.getAlpha() : 0) +
+                    (botButton != null && botButton.getVisibility() == VISIBLE ? -dp(inputButtonSize()) * botButton.getAlpha() : 0)
                 );
             }
         };
@@ -5146,7 +5147,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         scheduledButton.setContentDescription(getString(R.string.ScheduledMessages));
         scheduledButton.setScaleType(ImageView.ScaleType.CENTER);
         ThemeBind.selectorBackground(scheduledButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
-        messageEditTextContainer.addView(scheduledButton, 2, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT));
+        messageEditTextContainer.addView(scheduledButton, 2, LayoutHelper.createFrame(inputButtonSize(), inputButtonSize(), Gravity.BOTTOM | Gravity.RIGHT));
         scheduledButton.setOnClickListener(v -> {
             if (delegate != null) {
                 delegate.openScheduledMessages();
@@ -5188,7 +5189,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         giftButton.setContentDescription(getString(R.string.GiftPremium));
         giftButton.setScaleType(ImageView.ScaleType.CENTER);
         ThemeBind.selectorBackground(giftButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
-        attachLayout.addView(giftButton, 0, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.CENTER_VERTICAL | Gravity.RIGHT));
+        attachLayout.addView(giftButton, 0, LayoutHelper.createFrame(inputButtonSize(), inputButtonSize(), Gravity.CENTER_VERTICAL | Gravity.RIGHT));
         giftButton.setOnClickListener(v -> {
             SharedPreferences.Editor edit = MessagesController.getInstance(currentAccount).getMainSettings().edit();
             if (BirthdayController.isToday(parentFragment.getCurrentUserInfo())) {
@@ -5240,7 +5241,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             suggestButton.setTranslationX(dp(42));
             textFieldContainer.addView(suggestButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 6 + DEFAULT_HEIGHT, 0));
         } else {
-            attachLayout.addView(suggestButton, 0, LayoutHelper.createLinear(DEFAULT_HEIGHT, DEFAULT_HEIGHT));
+            attachLayout.addView(suggestButton, 0, LayoutHelper.createLinear(inputButtonSize(), inputButtonSize()));
         }
         suggestButton.setOnClickListener(v -> {
             if (adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress() || attachLayoutPaddingAlpha == 0f) {
@@ -5331,7 +5332,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         ThemeBind.selectorBackground(botButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
         botButton.setVisibility(GONE);
         AndroidUtilities.updateViewVisibilityAnimated(botButton, false, 0.1f, false);
-        attachLayout.addView(botButton, 0, LayoutHelper.createLinear(DEFAULT_HEIGHT, DEFAULT_HEIGHT));
+        attachLayout.addView(botButton, 0, LayoutHelper.createLinear(inputButtonSize(), inputButtonSize()));
         botButton.setOnClickListener(v -> {
 //            if (hasBotWebView() && botCommandsMenuIsShowing()) {
 //                botWebViewMenuContainer.dismiss(v::callOnClick);
@@ -7317,7 +7318,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private ActionBarMenuSubItem actionScheduleButton;
     private boolean onSendLongClick(View view) {
-        if (isInScheduleMode() || parentFragment != null && parentFragment.getChatMode() == ChatActivity.MODE_QUICK_REPLIES || animatorEphemeralMessageVisibility.getValue()) {
+        if (isStreamingActionActive() || isInScheduleMode() || parentFragment != null && parentFragment.getChatMode() == ChatActivity.MODE_QUICK_REPLIES || animatorEphemeralMessageVisibility.getValue()) {
             return false;
         }
 
@@ -12482,7 +12483,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                             if (hasScheduled) {
                                 scheduledButton.setVisibility(VISIBLE);
                                 scheduledButton.setTag(1);
-                                scheduledButton.setPivotX(dp(DEFAULT_HEIGHT));
+                                scheduledButton.setPivotX(dp(inputButtonSize()));
                                 animators.add(animateScheduledTranslationX(0));
                                 animators.add(ObjectAnimator.ofFloat(scheduledButton, View.ALPHA, 1.0f));
                                 animators.add(ObjectAnimator.ofFloat(scheduledButton, View.SCALE_X, 1.0f));
@@ -12923,7 +12924,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         if (hasScheduled) {
                             scheduledButton.setVisibility(VISIBLE);
                             scheduledButton.setTag(1);
-                            scheduledButton.setPivotX(dp(DEFAULT_HEIGHT));
+                            scheduledButton.setPivotX(dp(inputButtonSize()));
                             animators.add(ObjectAnimator.ofFloat(scheduledButton, View.ALPHA, 1.0f));
                             animators.add(ObjectAnimator.ofFloat(scheduledButton, View.SCALE_X, 1.0f));
                             animators.add(animateScheduledTranslationX(0));
@@ -13105,7 +13106,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         if (hasScheduled) {
                             scheduledButton.setVisibility(VISIBLE);
                             scheduledButton.setTag(1);
-                            scheduledButton.setPivotX(dp(DEFAULT_HEIGHT));
+                            scheduledButton.setPivotX(dp(inputButtonSize()));
                             animators.add(ObjectAnimator.ofFloat(scheduledButton, View.ALPHA, 1.0f));
                             animators.add(ObjectAnimator.ofFloat(scheduledButton, View.SCALE_X, 1.0f));
                             animators.add(animateScheduledTranslationX(0));
@@ -14913,17 +14914,30 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private BotForumHelper.SteamingSendButtonState streamingState = BotForumHelper.SteamingSendButtonState.NO_STREAMING;
 
+    private boolean isStreamingActionActive() {
+        return streamingState != BotForumHelper.SteamingSendButtonState.NO_STREAMING;
+    }
+
     public void setBlockedByStreaming(BotForumHelper.SteamingSendButtonState state, boolean animated) {
-        final boolean hasStreaming = state != BotForumHelper.SteamingSendButtonState.NO_STREAMING;
+        streamingState = state;
+        final boolean hasStreaming = isStreamingActionActive();
+        if (hasStreaming) {
+            sendButton.cancelLongPress();
+            sendButtonContainer.cancelLongPress();
+            sendButton.setPressed(false);
+        }
+        sendButton.setEnabled(!hasStreaming);
+        sendButton.setImportantForAccessibility(hasStreaming ? IMPORTANT_FOR_ACCESSIBILITY_NO : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        sendButtonContainer.setImportantForAccessibility(hasStreaming ? IMPORTANT_FOR_ACCESSIBILITY_NO : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
 
         final boolean stopAllowed = state == BotForumHelper.SteamingSendButtonState.STOP;
         sendButtonBlockedByTypingView.setStopAllowed(stopAllowed, animated && animatorIsBlockedByStreaming.getFloatValue() > 0);
         sendButtonBlockedByTypingView.setClickable(stopAllowed);
         sendButtonBlockedByTypingView.setEnabled(stopAllowed);
+        sendButtonBlockedByTypingView.setImportantForAccessibility(stopAllowed ? IMPORTANT_FOR_ACCESSIBILITY_YES : IMPORTANT_FOR_ACCESSIBILITY_NO);
 
         final boolean changed = animatorIsBlockedByStreaming.getValue() != hasStreaming;
-        animatorIsBlockedByStreaming.setValue(hasStreaming, animated);
-        streamingState = state;
+        animatorIsBlockedByStreaming.setValue(hasStreaming, animated && !miuixInput);
 
         if (changed) {
             checkSendButton(animated);
@@ -20737,16 +20751,28 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private boolean miuixInput;
 
+    private int inputButtonSize() {
+        return miuixInput ? 48 : DEFAULT_HEIGHT;
+    }
+
     public void enableMiuixInput() {
         miuixInput = true;
-        final int size = dp(48);
+        final int size = dp(inputButtonSize());
         sendButtonContainer.getLayoutParams().height = size;
         sendButton.getLayoutParams().height = size;
         sendButton.minimumTouchSize = size;
-        for (View button : new View[]{emojiButton, attachButton, audioVideoButtonContainer, audioVideoSendButton}) {
+        for (View button : new View[]{emojiButton, attachButton, audioVideoButtonContainer, audioVideoSendButton,
+                sendButtonBlockedByTypingView, scheduledButton, notifyButton, botButton, giftButton, suggestButton}) {
             if (button != null && button.getLayoutParams() != null) {
                 button.getLayoutParams().width = button.getLayoutParams().height = size;
             }
+        }
+        if (attachLayout != null) {
+            attachLayout.getLayoutParams().height = size;
+            ((MarginLayoutParams) attachLayout.getLayoutParams()).rightMargin = size;
+        }
+        if (scheduledButton != null) {
+            scheduledButton.setTranslationX(scheduledButton.getTranslationX());
         }
         ((MarginLayoutParams) messageEditTextContainer.getLayoutParams()).rightMargin = size + dp(6);
         requestLayout();

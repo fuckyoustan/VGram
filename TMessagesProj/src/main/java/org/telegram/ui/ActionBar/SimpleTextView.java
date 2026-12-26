@@ -77,6 +77,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
     private boolean buildFullLayout;
     private float fullAlpha;
     private boolean widthWrapContent;
+    private boolean wrapTextAndIcons;
 
     private Drawable wrapBackgroundDrawable;
 
@@ -260,6 +261,12 @@ public class SimpleTextView extends View implements Drawable.Callback {
 
     public void setWidthWrapContent(boolean value) {
         widthWrapContent = value;
+    }
+
+    public void setWrapTextAndIcons(boolean value) {
+        wrapTextAndIcons = value;
+        setWidthWrapContent(value);
+        requestLayout();
     }
 
     private void updateFadePaints() {
@@ -526,8 +533,11 @@ public class SimpleTextView extends View implements Drawable.Callback {
             finalHeight = getPaddingTop() + textHeight + getPaddingBottom();
         }
         if (widthWrapContent) {
-//            textWidth = (int) Math.ceil(layout.getLineWidth(0));
-            width = Math.min(width, getPaddingLeft() + textWidth + getPaddingRight() + minusWidth + (leftDrawableOutside && leftDrawable != null ? leftDrawable.getIntrinsicWidth() + drawablePadding : 0) + (rightDrawableOutside && rightDrawable != null ? rightDrawable.getIntrinsicWidth() + drawablePadding : 0) + (rightDrawableOutside && rightDrawable2 != null ? rightDrawable2.getIntrinsicWidth() + drawablePadding : 0));
+            int icons = wrapTextAndIcons ? getSideDrawablesSize() :
+                    (leftDrawableOutside && leftDrawable != null ? leftDrawable.getIntrinsicWidth() + drawablePadding : 0)
+                    + (rightDrawableOutside && rightDrawable != null ? rightDrawable.getIntrinsicWidth() + drawablePadding : 0)
+                    + (rightDrawableOutside && rightDrawable2 != null ? rightDrawable2.getIntrinsicWidth() + drawablePadding : 0);
+            width = Math.min(width, getPaddingLeft() + textWidth + getPaddingRight() + minusWidth + icons);
             width = Math.max(width, 0);
         }
         setMeasuredDimension(width, finalHeight);
@@ -733,6 +743,10 @@ public class SimpleTextView extends View implements Drawable.Callback {
     }
 
     private boolean recreateLayoutMaybe() {
+        if (wrapTextAndIcons) {
+            requestLayout();
+            return false;
+        }
         if (wasLayout && getMeasuredHeight() != 0 && !buildFullLayout) {
             boolean result = createLayout(getMaxTextWidth() - getPaddingLeft() - getPaddingRight() - minusWidth);
             if ((gravity & Gravity.VERTICAL_GRAVITY_MASK) == Gravity.CENTER_VERTICAL) {

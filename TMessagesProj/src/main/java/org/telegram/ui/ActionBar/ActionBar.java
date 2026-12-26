@@ -210,6 +210,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private boolean glassModeIsForum;
 
     private ChatAvatarContainer chatAvatarContainer;
+    private ChatAvatarContainer conversationHeader;
+    private int conversationExtraHeight;
     public boolean doNotDrawCenterGlass;
 
     public void setGlassOnlyBack() {
@@ -218,6 +220,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     public void setChatAvatarContainer(ChatAvatarContainer chatAvatarContainer) {
         this.chatAvatarContainer = chatAvatarContainer;
+    }
+
+    public void setConversationHeader(ChatAvatarContainer header) {
+        conversationHeader = header;
+        requestLayout();
     }
 
     public void setupGlass(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundColorProvider colorProvider) {
@@ -345,7 +352,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final float half = s / 2f;
         final View itemMenu = (View) item.getParent();
         final float cx = (itemMenu != null ? itemMenu.getX() : 0) + item.getX() + item.getWidth() / 2f;
-        final float cy = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2f + half;
+        final float cy = getHeight() - extraHeight - (getCurrentActionBarHeight() + conversationExtraHeight + s) / 2f + half;
         out.set(cx - half, cy - half, cx + half, cy + half);
         return false;
     }
@@ -1559,6 +1566,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         int width = MeasureSpec.getSize(widthMeasureSpec);
         int height = MeasureSpec.getSize(heightMeasureSpec);
         int actionBarHeight = getCurrentActionBarHeight();
+        conversationExtraHeight = conversationHeader != null && conversationHeader.getParent() == this
+                ? conversationHeader.getConversationHeight(actionBarHeight) - actionBarHeight : 0;
+        actionBarHeight += conversationExtraHeight;
         int actionBarHeightSpec = MeasureSpec.makeMeasureSpec(actionBarHeight, MeasureSpec.EXACTLY);
 
         ignoreLayoutRequest = true;
@@ -2508,7 +2518,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         final boolean hasBackButton = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
 
-        final int t = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2 - p;
+        final int t = getHeight() - extraHeight - (getCurrentActionBarHeight() + conversationExtraHeight + s) / 2 - p;
         final int b = t + s + p * 2;
 
         if (glassDrawable != null && !glassOnlyBack && drawGlassTitle) {
@@ -2543,7 +2553,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     right = rightDefault;
                 }
 
-                glassDrawable.setBounds(left, t, right, b);
+                int expand = (conversationExtraHeight + 1) / 2;
+                glassDrawable.setBounds(left, t - expand, right, b + expand);
                 if (!doNotDrawCenterGlass) {
                     glassDrawable.draw(canvas);
                 }
