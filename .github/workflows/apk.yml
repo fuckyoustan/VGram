@@ -2,7 +2,7 @@ name: VGram Android
 
 on:
   push:
-    branches: [main]
+    branches: [main, verify/vgram-ios]
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -28,7 +28,7 @@ env:
 
 jobs:
   config:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref != 'refs/heads/verify/vgram-ios'
     runs-on: ubuntu-24.04
     outputs:
       kind: ${{ steps.route.outputs.kind }}
@@ -87,6 +87,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Tes konfigurasi, tema, FCM dan pengiriman
+        id: contracts
+        continue-on-error: true
         run: python3 -m unittest discover -s tests -v
       - name: Tes JVM, Rust dan JNI
         run: |
@@ -113,6 +115,8 @@ jobs:
           test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
       - name: Uji Miuix dan kompilasi Java Telegram
         run: ./gradlew :miuix-ui:testDebugUnitTest :miuix-ui:assembleDebug :TMessagesProj:compileDebugJavaWithJavac --max-workers=2
+      - if: steps.contracts.outcome == 'failure'
+        run: exit 1
       - name: Periksa urutan tugas JNI opsional
         run: |
           ./gradlew -PMIUIX_RUST_SEARCH=true :TMessagesProj:mergeDebugJniLibFolders --dry-run --console=plain > "$RUNNER_TEMP/jni-tasks"

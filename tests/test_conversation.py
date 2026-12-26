@@ -16,11 +16,12 @@ class ConversationIntegration(TestCase):
         for guard in ('sendButton.setEnabled(!hasStreaming)', 'sendButton.setImportantForAccessibility(',
                       'sendButton.cancelLongPress()', 'sendButtonBlockedByTypingView.setClickable(stopAllowed)'):
             self.assertTrue(guard in state, guard)
-        self.assertTrue('sendButtonBlockedByTypingView' in entry.split('public void enableMiuixInput()', 1)[1].split('requestLayout();', 1)[0])
+        self.assertTrue('IosInputLayout.canSend(' in entry)
 
     def test_attachment_and_scheduled_controls_share_spacing(self):
         entry = (UI / 'Components/ChatActivityEnterView.java').read_text(encoding='utf8')
-        self.assertTrue('attachLayout.getLayoutParams()).rightMargin = size' in entry)
+        self.assertTrue('IosInputLayout.extraSlots(' in entry)
+        self.assertTrue('isIosButtonPlacement()' in entry)
         for button in ('scheduledButton', 'botButton', 'giftButton'):
             line = next(line for line in entry.splitlines() if f'.addView({button},' in line)
             self.assertIn('inputButtonSize()', line)
@@ -41,10 +42,10 @@ class ConversationIntegration(TestCase):
 
     def test_header_has_separate_avatar_and_timer(self):
         header = (UI / 'Components/ChatAvatarContainer.java').read_text(encoding='utf8')
-        self.assertTrue('miuixConversation ? dp(48) : dp(avatarSizeInDp)' in header)
-        self.assertTrue('miuixConversation ? dp(48) : dp(34)' in header)
+        self.assertTrue('iosConversation ? dp(48) : dp(avatarSizeInDp)' in header)
+        self.assertTrue('iosConversation ? dp(48) : dp(34)' in header)
         self.assertTrue('ConversationLayout.headerControlsWidth(' in header)
-        self.assertTrue('miuixConversation ? 1f : factor * 0.85f' in header)
+        self.assertTrue('iosConversation ? 1f : factor * 0.85f' in header)
 
     def test_large_text_changes_action_bar_height(self):
         header = (UI / 'Components/ChatAvatarContainer.java').read_text(encoding='utf8')
@@ -63,13 +64,15 @@ class ConversationIntegration(TestCase):
     def test_conversation_uses_native_header_and_menu(self):
         chat = (UI / 'ChatActivity.java').read_text(encoding='utf8')
         avatar = (UI / 'Components/ChatAvatarContainer.java').read_text(encoding='utf8')
-        self.assertTrue('avatarContainer.setMiuixConversation(' in chat)
+        self.assertTrue('avatarContainer.setIosConversation(' in chat)
+        self.assertTrue('UnreadBackBadge' in chat)
+        self.assertTrue('IosGlass.' in avatar)
         self.assertTrue('ConversationLayout.titleLeft(' in avatar)
         for action in ('search', 'call', 'video_call'):
             self.assertTrue(f'headerItem.lazilyAddSubItem({action},' in chat, action)
         for line in re.sub(r'/\*.*?\*/', '', chat, flags=re.S).splitlines():
             if line.strip().startswith(('showSearchAsIcon = ', 'showAudioCallAsIcon = ')):
-                self.assertTrue('false;' in line or '!isMiuixConversation()' in line, line)
+                self.assertTrue('false;' in line or '!isIosConversation()' in line, line)
 
     def test_messages_keep_native_media_and_adapt_shape(self):
         cell = (UI / 'Cells/ChatMessageCell.java').read_text(encoding='utf8')
@@ -78,19 +81,16 @@ class ConversationIntegration(TestCase):
             self.assertTrue(token in cell, token)
         self.assertFalse('new ComposeView(' in cell)
 
-    def test_both_themes_supply_conversation_colors(self):
-        for mode in ('day', 'night'):
-            palette = (ROOT / f'assets/miuix{mode}.attheme').read_text().splitlines()
-            keys = {line.split('=')[0] for line in palette}
-            for direction in ('in', 'out'):
-                for part in ('ReplyNameText', 'ReplyLine', 'ReplyMessageText', 'AudioDurationText', 'VoiceSeekbarFill',
-                             'TimeSelectedText', 'AudioDurationSelectedText', 'ReplyMediaMessageText',
-                             'ReplyMediaMessageSelectedText', 'AudioSeekbarFill', 'PreviewInstantText'):
-                    self.assertIn(f'chat_{direction}{part}', keys, mode + ' ' + part)
+    def test_message_colors_follow_current_theme(self):
+        cell = (UI / 'Cells/ChatMessageCell.java').read_text(encoding='utf8')
+        self.assertFalse('MIUIX_UI' in cell)
+        for token in ('chat_outTimeSelectedText', 'chat_outAudioDurationSelectedText', 'chat_outReplyMediaMessageText'):
+            self.assertTrue(token in cell, token)
 
     def test_composer_uses_existing_record_and_send_actions(self):
         entry = (UI / 'Components/ChatActivityEnterView.java').read_text(encoding='utf8')
-        self.assertTrue('ConversationLayout.composerMode(' in entry)
+        self.assertTrue('IosSlowModePill' in entry)
+        self.assertTrue('IosInputGlass' in entry)
         self.assertTrue('recordCircle = new RecordCircle(' in entry)
         self.assertTrue('sendMessage();' in entry.split('sendButton.setOnClickListener', 1)[1][:500])
         self.assertTrue('delegate.onMessageSend(' in entry)

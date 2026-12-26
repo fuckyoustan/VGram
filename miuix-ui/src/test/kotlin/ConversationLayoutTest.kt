@@ -3,6 +3,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ConversationLayoutTest {
+    @Test fun secretHeaderAfterSearch() {
+        assertEquals(96, Layout.headerControlsWidth(48,true,true))
+        assertEquals(80, Layout.headerHeight(56,40,32,8))
+        assertEquals(64, Layout.titleLeft(320,64,144,112))
+    }
     @Test fun timerAndAvatarLeaveRoomForChangingNamesAt320dp() {
         val width = 320 - 2 * 52
         assertEquals(0, Layout.headerControlsWidth(48, false, false))
