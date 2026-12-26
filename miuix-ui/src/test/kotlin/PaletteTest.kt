@@ -42,6 +42,12 @@ class PaletteTest {
             check("chat_serviceBackground", "chat_serviceText")
             check("chat_messagePanelBackground", "chat_messagePanelVoiceDuration")
             for (dir in listOf("in", "out")) {
+                for (surface in listOf("Bubble", "BubbleSelected")) {
+                    check("chat_$dir$surface", "chat_${dir}AudioSeekbarFill", "chat_${dir}PreviewInstantText")
+                }
+                check("chat_${dir}Bubble", "chat_${dir}ReplyMediaMessageText")
+                check("chat_${dir}BubbleSelected", "chat_${dir}TimeSelectedText",
+                    "chat_${dir}AudioDurationSelectedText", "chat_${dir}ReplyMediaMessageSelectedText")
                 check("chat_${dir}Bubble", "chat_${dir}ReplyNameText", "chat_${dir}ReplyMessageText",
                     "chat_${dir}AudioDurationText", "chat_${dir}VoiceSeekbarFill")
                 val reaction = "chat_${dir}ReactionButtonBackground"

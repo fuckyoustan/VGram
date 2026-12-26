@@ -7,6 +7,59 @@ UI = ROOT / 'java/org/telegram/ui'
 
 
 class ConversationIntegration(TestCase):
+    def test_streaming_owns_send_target(self):
+        entry = (UI / 'Components/ChatActivityEnterView.java').read_text(encoding='utf8')
+        click = entry.split('sendButton.setOnClickListener', 1)[1].split('sendMessage();', 1)[0]
+        self.assertTrue('isStreamingActionActive()' in click)
+        self.assertTrue('isStreamingActionActive()' in entry.split('private boolean onSendLongClick(', 1)[1][:300])
+        state = entry.split('public void setBlockedByStreaming(', 1)[1].split('public ValueAnimator', 1)[0]
+        for guard in ('sendButton.setEnabled(!hasStreaming)', 'sendButton.setImportantForAccessibility(',
+                      'sendButton.cancelLongPress()', 'sendButtonBlockedByTypingView.setClickable(stopAllowed)'):
+            self.assertTrue(guard in state, guard)
+        self.assertTrue('sendButtonBlockedByTypingView' in entry.split('public void enableMiuixInput()', 1)[1].split('requestLayout();', 1)[0])
+
+    def test_attachment_and_scheduled_controls_share_spacing(self):
+        entry = (UI / 'Components/ChatActivityEnterView.java').read_text(encoding='utf8')
+        self.assertTrue('attachLayout.getLayoutParams()).rightMargin = size' in entry)
+        for button in ('scheduledButton', 'botButton', 'giftButton'):
+            line = next(line for line in entry.splitlines() if f'.addView({button},' in line)
+            self.assertIn('inputButtonSize()', line)
+        self.assertNotIn('dp(-DEFAULT_HEIGHT)', entry)
+
+    def test_wrapped_header_remeasures_text_and_icons(self):
+        text = (UI / 'ActionBar/SimpleTextView.java').read_text(encoding='utf8')
+        relayout = text.split('private boolean recreateLayoutMaybe()', 1)[1].split('createLayout(', 1)[0]
+        self.assertTrue('requestLayout()' in relayout)
+        wrap = text.split('if (widthWrapContent) {', 1)[1].split('setMeasuredDimension', 1)[0]
+        self.assertTrue('getSideDrawablesSize()' in wrap)
+
+    def test_search_container_does_not_consume_the_header(self):
+        header = (UI / 'Components/ChatAvatarContainer.java').read_text(encoding='utf8')
+        measure = header.split('protected void onMeasure(', 1)[1].split('avatarImageView.measure', 1)[0]
+        self.assertIn('getVisibleItemsMeasuredWidth()', measure)
+        self.assertNotIn('menu.getMeasuredWidth()', measure)
+
+    def test_header_has_separate_avatar_and_timer(self):
+        header = (UI / 'Components/ChatAvatarContainer.java').read_text(encoding='utf8')
+        self.assertTrue('miuixConversation ? dp(48) : dp(avatarSizeInDp)' in header)
+        self.assertTrue('miuixConversation ? dp(48) : dp(34)' in header)
+        self.assertTrue('ConversationLayout.headerControlsWidth(' in header)
+        self.assertTrue('miuixConversation ? 1f : factor * 0.85f' in header)
+
+    def test_large_text_changes_action_bar_height(self):
+        header = (UI / 'Components/ChatAvatarContainer.java').read_text(encoding='utf8')
+        bar = (UI / 'ActionBar/ActionBar.java').read_text(encoding='utf8')
+        self.assertTrue('TypedValue.COMPLEX_UNIT_SP' in header)
+        self.assertTrue('ConversationLayout.headerHeight(' in header)
+        self.assertTrue('conversationHeader.getConversationHeight(' in bar)
+        self.assertTrue('titleTextView.getTextHeight()' in header.split('protected void onLayout(', 1)[1].split('final int avatarLeft', 1)[0])
+
+    def test_radius_uses_media_bounds(self):
+        cell = (UI / 'Cells/ChatMessageCell.java').read_text(encoding='utf8')
+        radius = cell.split('if (canChangeRadius) {', 1)[1].split('int nearRad', 1)[0]
+        self.assertIn('photoImage.getImageHeight()', radius)
+        self.assertIn('photoImage.getImageWidth()', radius)
+
     def test_conversation_uses_native_header_and_menu(self):
         chat = (UI / 'ChatActivity.java').read_text(encoding='utf8')
         avatar = (UI / 'Components/ChatAvatarContainer.java').read_text(encoding='utf8')
@@ -30,7 +83,9 @@ class ConversationIntegration(TestCase):
             palette = (ROOT / f'assets/miuix{mode}.attheme').read_text().splitlines()
             keys = {line.split('=')[0] for line in palette}
             for direction in ('in', 'out'):
-                for part in ('ReplyNameText', 'ReplyLine', 'ReplyMessageText', 'AudioDurationText', 'VoiceSeekbarFill'):
+                for part in ('ReplyNameText', 'ReplyLine', 'ReplyMessageText', 'AudioDurationText', 'VoiceSeekbarFill',
+                             'TimeSelectedText', 'AudioDurationSelectedText', 'ReplyMediaMessageText',
+                             'ReplyMediaMessageSelectedText', 'AudioSeekbarFill', 'PreviewInstantText'):
                     self.assertIn(f'chat_{direction}{part}', keys, mode + ' ' + part)
 
     def test_composer_uses_existing_record_and_send_actions(self):
