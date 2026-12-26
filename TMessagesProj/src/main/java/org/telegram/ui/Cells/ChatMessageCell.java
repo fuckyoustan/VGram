@@ -10273,11 +10273,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 } else {
                     rad = dp(SharedConfig.bubbleRadius);
                 }
-                if (BuildConfig.MIUIX_UI) {
-                    int mediaSize = (int) Math.min(photoImage.getImageWidth(), photoImage.getImageHeight());
-                    if (mediaSize > 0) {
-                        rad = ConversationLayout.radius(rad, mediaSize);
-                    }
+                int mediaSize = (int) Math.min(photoImage.getImageWidth(), photoImage.getImageHeight());
+                if (mediaSize > 0) {
+                    rad = ConversationLayout.radius(rad, mediaSize);
                 }
                 int nearRad = Math.min(dp(3), rad);
                 tl = tr = bl = br = rad;

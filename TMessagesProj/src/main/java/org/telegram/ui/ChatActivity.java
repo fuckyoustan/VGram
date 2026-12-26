@@ -2969,6 +2969,7 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.messageReceivedByAck)
             .add(NotificationCenter.messageSendError)
             .add(NotificationCenter.chatInfoDidLoad)
+            .add(NotificationCenter.dialogsUnreadCounterChanged)
             .add(NotificationCenter.groupRestrictionsUnlockedByBoosts)
             .add(NotificationCenter.customStickerCreated)
             .add(NotificationCenter.contactsDidLoad)
@@ -4152,6 +4153,10 @@ public class ChatActivity extends BaseFragment implements
             }
         });
         View backButton = actionBar.getBackButton();
+        if (isIosConversation()) {
+            unreadBackBadge = new UnreadBackBadge(backButton);
+            unreadBackBadge.refresh();
+        }
         backButton.setOnTouchListener(new LongPressListenerWithMovingGesture() {
             @Override
             public void onLongPress() {
@@ -4236,7 +4241,7 @@ public class ChatActivity extends BaseFragment implements
             }
         };
         avatarContainer.setGlassMode();
-        avatarContainer.setMiuixConversation(isMiuixConversation());
+        avatarContainer.setIosConversation(isIosConversation());
         avatarContainer.allowShorterStatus = true;
         avatarContainer.premiumIconHiddable = true;
         avatarContainer.allowDrawStories = dialog_id < 0 && !isTopic;
@@ -4299,7 +4304,7 @@ public class ChatActivity extends BaseFragment implements
             getConnectionsManager().bindRequestToGuid(req, classGuid);
         } else {
             actionBar.addView(avatarContainer, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, !inPreviewMode ? 52 : 0, 0, 52, 0));
-            if (isMiuixConversation()) {
+            if (isIosConversation()) {
                 actionBar.setConversationHeader(avatarContainer);
             }
             actionBar.createMenu().bringToFront();
@@ -4341,7 +4346,7 @@ public class ChatActivity extends BaseFragment implements
                 audioCallIconItem.setContentDescription(LocaleController.getString(R.string.Call));
                 userFull = getMessagesController().getUserFull(currentUser.id);
                 if (userFull != null && userFull.phone_calls_available) {
-                    showAudioCallAsIcon = !isMiuixConversation() && !inPreviewMode;
+                    showAudioCallAsIcon = !isIosConversation() && !inPreviewMode;
                     audioCallIconItem.setVisibility(showAudioCallAsIcon ? View.VISIBLE : View.GONE);
                 } else {
                     showAudioCallAsIcon = false;
@@ -7150,7 +7155,11 @@ public class ChatActivity extends BaseFragment implements
         chatActivityFadeView = new ChatActivityFadeView(context);
         chatActivityFadeView.setResourcesProvider(themeDelegate);
         chatActivityFadeView.setup(navbarContentDrawableFactory);
-        chatActivityFadeView.setFadeHeightTop(dp(48));
+        if (isIosConversation() && glassBackgroundSourceFrostedRenderNode != null) {
+            chatActivityFadeView.setupHeaderBlur(glassBackgroundDrawableFactoryFrosted);
+        } else {
+            chatActivityFadeView.setFadeHeightTop(dp(48));
+        }
         chatActivityFadeView.setFadeHeightBottom(dp(48));
         contentView.addView(chatActivityFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
@@ -19521,7 +19530,7 @@ public class ChatActivity extends BaseFragment implements
                     SimpleTextView textView = avatarContainer.getTitleTextView();
                     int textWidth = (int) textView.getPaint().measureText(textView.getText(), 0, textView.getText().length());
                     if (widthSize - AndroidUtilities.dp(96 + 56) > textWidth + AndroidUtilities.dp(10)) {
-                        showSearchAsIcon = !isMiuixConversation() && !showAudioCallAsIcon;
+                        showSearchAsIcon = !isIosConversation() && !showAudioCallAsIcon;
                     } else {
                         showSearchAsIcon = false;
                     }
@@ -19530,7 +19539,7 @@ public class ChatActivity extends BaseFragment implements
                 }*/ else {
                     showSearchAsIcon = false;
                 }
-                if (showSearchAsIcon || showAudioCallAsIcon || !isMiuixConversation() && UserObject.isBotForumWithEditableTopics(currentUser)) {
+                if (showSearchAsIcon || showAudioCallAsIcon || !isIosConversation() && UserObject.isBotForumWithEditableTopics(currentUser)) {
                     if (avatarContainer != null && avatarContainer.getLayoutParams() != null) {
                         // a saved chat has no menu button, but may have the sidebar's button next to the search
                         final boolean oneIcon = chatMode == MODE_SAVED && (topicsPanelItem == null || topicsPanelItem.getVisibility() != View.VISIBLE);
@@ -23908,6 +23917,8 @@ public class ChatActivity extends BaseFragment implements
                 String subTitle = LocaleController.getString(R.string.BoostingRemoveRestrictionsSuccessSubTitle);
                 BulletinFactory.of(ChatActivity.this).createSimpleBulletin(R.raw.chats_infotip, title, subTitle).show();
             }, 350);
+        } else if (id == NotificationCenter.dialogsUnreadCounterChanged) {
+            if (unreadBackBadge != null) unreadBackBadge.refresh();
         } else if (id == NotificationCenter.chatInfoDidLoad) {
             TLRPC.ChatFull chatFull = (TLRPC.ChatFull) args[0];
             if (currentChat != null && chatFull.id == currentChat.id) {
@@ -25325,7 +25336,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
                 if (headerItem != null) {
-                    showAudioCallAsIcon = !isMiuixConversation() && userInfo.phone_calls_available && !inPreviewMode;
+                    showAudioCallAsIcon = !isIosConversation() && userInfo.phone_calls_available && !inPreviewMode;
                     if (userInfo.phone_calls_available) {
                         if (showAudioCallAsIcon) {
                             if (audioCallIconItem != null) {
@@ -31270,7 +31281,7 @@ public class ChatActivity extends BaseFragment implements
         if (currentUser != null && audioCallIconItem != null) {
             TLRPC.UserFull userFull = getMessagesController().getUserFull(currentUser.id);
             if (userFull != null && userFull.phone_calls_available) {
-                showAudioCallAsIcon = !isMiuixConversation() && !inPreviewMode;
+                showAudioCallAsIcon = !isIosConversation() && !inPreviewMode;
                 audioCallIconItem.setVisibility(showAudioCallAsIcon ? View.VISIBLE : View.GONE);
             } else {
                 showAudioCallAsIcon = false;
@@ -31278,7 +31289,7 @@ public class ChatActivity extends BaseFragment implements
             }
         }
         if (avatarContainer != null) {
-            avatarContainer.setMiuixConversation(isMiuixConversation());
+            avatarContainer.setIosConversation(isIosConversation());
             avatarContainer.setOccupyStatusBar(!value);
             avatarContainer.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, !inPreviewMode ? 52 : 0, 0, 52, 0));
         }
@@ -37164,8 +37175,47 @@ public class ChatActivity extends BaseFragment implements
         return chatMode;
     }
 
-    private boolean isMiuixConversation() {
-        return BuildConfig.MIUIX_UI && chatMode == MODE_DEFAULT && !isReport()
+    private UnreadBackBadge unreadBackBadge;
+
+    private final class UnreadBackBadge extends android.graphics.drawable.Drawable {
+        private final View back;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private String label;
+
+        UnreadBackBadge(View back) {
+            this.back = back;
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTypeface(AndroidUtilities.bold());
+            paint.setTextSize(dp(10));
+            back.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> setBounds(0, 0, r-l, b-t));
+            back.getOverlay().add(this);
+        }
+
+        void refresh() {
+            int count = getMessagesStorage().getMainUnreadCount();
+            label = count > 99 ? "99+" : count > 0 ? LocaleController.formatNumber(count, ',') : null;
+            back.setContentDescription(getString(R.string.AccDescrGoBack) + (count > 0 ? ", " + LocaleController.formatPluralString("AccDescrUnreadCount", count) : ""));
+            invalidateSelf();
+        }
+
+        @Override public void draw(Canvas canvas) {
+            if (label == null || actionBar.isSearchFieldVisible() || actionBar.isActionModeShowed()) return;
+            float right = getBounds().right - dp(1), top = dp(2);
+            float left = right - Math.max(dp(16), paint.measureText(label) + dp(6));
+            int color = Theme.getColor(Theme.key_chats_unreadCounter, themeDelegate);
+            paint.setColor(color);
+            canvas.drawRoundRect(left, top, right, top + dp(16), dp(8), dp(8), paint);
+            paint.setColor(androidx.core.graphics.ColorUtils.calculateLuminance(color) > .179 ? Color.BLACK : Color.WHITE);
+            canvas.drawText(label, (left + right) / 2, top + dp(8) - (paint.ascent() + paint.descent()) / 2, paint);
+        }
+
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) { paint.setColorFilter(filter); }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
+    private boolean isIosConversation() {
+        return chatMode == MODE_DEFAULT && !isReport()
                 && !inPreviewMode && !inBubbleMode && !isInsideContainer
                 && (threadMessageId == 0 || isTopic) && !UserObject.isReplyUser(currentUser);
     }

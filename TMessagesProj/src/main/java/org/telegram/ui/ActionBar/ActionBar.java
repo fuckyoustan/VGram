@@ -167,8 +167,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private boolean resumed;
     private boolean attachState;
     private FrameLayout titlesContainer;
-    private View miuixTitle;
-    private android.view.ViewTreeObserver.OnPreDrawListener titleObserver;
     private boolean useContainerForTitles;
     private boolean centerTitleAndGlass;
     private boolean drawSectionsBackground;
@@ -212,6 +210,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private ChatAvatarContainer chatAvatarContainer;
     private ChatAvatarContainer conversationHeader;
     private int conversationExtraHeight;
+
+    public void setConversationHeader(ChatAvatarContainer header) {
+        conversationHeader = header;
+        requestLayout();
+    }
     public boolean doNotDrawCenterGlass;
 
     public void setGlassOnlyBack() {
@@ -220,11 +223,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     public void setChatAvatarContainer(ChatAvatarContainer chatAvatarContainer) {
         this.chatAvatarContainer = chatAvatarContainer;
-    }
-
-    public void setConversationHeader(ChatAvatarContainer header) {
-        conversationHeader = header;
-        requestLayout();
     }
 
     public void setupGlass(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundColorProvider colorProvider) {
@@ -1655,10 +1653,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
 
                 if (titleTextView[i] != null && titleTextView[i].getVisibility() != GONE) {
-                    if (i == 0 && miuixTitle != null && isAttachedToWindow()) {
-                        miuixTitle.measure(MeasureSpec.makeMeasureSpec(Math.max(0, availableWidth - dp(8)), MeasureSpec.AT_MOST),
-                                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-                    }
                     titleTextView[i].measure(MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(24) + titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom(), MeasureSpec.AT_MOST));
                     if (centerScale) {
                         CharSequence text = titleTextView[i].getText();
@@ -1739,15 +1733,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     }
                 }
                 int titleLeft = centerTitleAndGlass ? (getMeasuredWidth() - titleTextView[i].getMeasuredWidth()) / 2 : textLeft;
-                if (i == 0 && miuixTitle != null) {
-                    int w = miuixTitle.getMeasuredWidth(), h = miuixTitle.getMeasuredHeight();
-                    int x = centerTitleAndGlass ? (getMeasuredWidth() - w) / 2 : Math.max(dp(26), textLeft);
-                    int y = additionalTop + (getCurrentActionBarHeight() - h) / 2;
-                    miuixTitle.layout(x, y, x + w, y + h);
-                    miuixTitle.setPivotX(centerTitleAndGlass ? w / 2f : 0);
-                    miuixTitle.setPivotY(h / 2f);
-                    setMiuixExpansion(miuixExpansion);
-                }
                 titleTextView[i].layout(titleLeft, additionalTop + textTop - titleTextView[i].getPaddingTop(), titleLeft + titleTextView[i].getMeasuredWidth(), additionalTop + textTop + titleTextView[i].getTextHeight() - titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom());
             }
         }
@@ -2219,7 +2204,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (titleObserver != null) getViewTreeObserver().addOnPreDrawListener(titleObserver);
         attached = true;
         updateAttachState();
         if (actionModeVisible) {
@@ -2239,7 +2223,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     @Override
     protected void onDetachedFromWindow() {
-        if (titleObserver != null) getViewTreeObserver().removeOnPreDrawListener(titleObserver);
         super.onDetachedFromWindow();
         attached = false;
         updateAttachState();
@@ -2553,8 +2536,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     right = rightDefault;
                 }
 
-                int expand = (conversationExtraHeight + 1) / 2;
-                glassDrawable.setBounds(left, t - expand, right, b + expand);
+                if (conversationHeader != null && conversationHeader.getParent() == this && conversationHeader.getVisibility() == VISIBLE
+                        && searchFactor == 0 && actionModeFactor == 0) {
+                    int expand = (conversationExtraHeight + 1) / 2;
+                    glassDrawable.setBounds(conversationHeader.capsuleLeft(), t - expand, conversationHeader.capsuleRight(), b + expand);
+                } else {
+                    glassDrawable.setBounds(left, t, right, b);
+                }
                 if (!doNotDrawCenterGlass) {
                     glassDrawable.draw(canvas);
                 }
@@ -2613,57 +2601,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
     }
 
-    public interface TitleState {
-        boolean busy();
-    }
-
-    private float miuixExpansion = 1f;
-
-    public void setMiuixExpansion(float expansion) {
-        miuixExpansion = expansion;
-        if (miuixTitle == null || miuixTitle.getHeight() == 0) return;
-        float fit = (float) getCurrentActionBarHeight() / miuixTitle.getHeight();
-        float scale = Math.min(1f, fit) * (20f + 12f * expansion) / 32f;
-        miuixTitle.setScaleX(scale);
-        miuixTitle.setScaleY(scale);
-    }
-
-    public void setMiuixTitle(String label, TitleState state) {
-        miuixTitle = com.vgram.app.ui.MiuixHeader.create(getContext(), label, getThemedColor(Theme.key_actionBarDefaultTitle));
-        miuixTitle.setVisibility(INVISIBLE);
-        // The native title keeps the localized label and its existing accessibility and touch actions.
-        miuixTitle.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        titlesContainer.addView(miuixTitle);
-        titleObserver = () -> {
-            SimpleTextView title = titleTextView[0];
-            boolean main = title != null && title.getVisibility() == VISIBLE && title.getAlpha() == 1f
-                    && miuixTitle.getWidth() > 0 && TextUtils.equals(label, title.getText());
-            boolean use = com.vgram.app.ui.HeaderModeKt.showHeader(main,
-                    titleOverlayShown || titleAnimationRunning || actionModeVisible || isSearchFieldVisible || state.busy());
-            miuixTitle.setVisibility(use ? VISIBLE : INVISIBLE);
-            if (use) {
-                int key = Theme.key_windowBackgroundWhiteBlackText;
-                int color = com.vgram.app.ui.PaletteKt.resolveColor(
-                        resourcesProvider == null ? null : Theme.getColor(key, resourcesProvider),
-                        Theme.hasThemeKey(key) ? Theme.getColor(key) : null,
-                        Theme.isCurrentThemeDark() ? 0xfff4f5f7 : 0xff191a1c);
-                com.vgram.app.ui.MiuixHeader.update(miuixTitle, label, color);
-            }
-            return true;
-        };
-        if (isAttachedToWindow()) getViewTreeObserver().addOnPreDrawListener(titleObserver);
-    }
-
     public void setUseContainerForTitles() {
         this.useContainerForTitles = true;
         if (titlesContainer == null) {
             titlesContainer = new FrameLayout(getContext()) {
-                @Override
-                protected boolean drawChild(Canvas canvas, View child, long time) {
-                    if (child == titleTextView[0] && miuixTitle != null && miuixTitle.getVisibility() == VISIBLE) return false;
-                    return super.drawChild(canvas, child, time);
-                }
-
                 @Override
                 protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                     setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec));

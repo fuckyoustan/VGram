@@ -58,6 +58,12 @@ public class ChatActivityFadeView extends View implements Theme.Colorable {
         fadeDrawableBottom.setFadeHeight(dp(30), true);
     }
 
+    public void setupHeaderBlur(BlurredBackgroundDrawableViewFactory frosted) {
+        fadeDrawableTop = new BlurredBackgroundWithFadeDrawable(frosted.create(this));
+        fadeDrawableTop.setFadeHeight(-dp(44), true);
+        checkBounds();
+    }
+
     public void setFadeHeightTop(int height, boolean opacity) {
         fadeDrawableTop.setFadeHeight(-height, opacity);
     }
