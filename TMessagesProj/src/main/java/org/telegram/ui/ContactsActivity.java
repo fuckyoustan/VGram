@@ -168,6 +168,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 
     private final static int search_button = 0;
     private final static int sort_button = 1;
+    private final static int add_contact = 2;
 
     private final static int delete = 100;
 
@@ -259,6 +260,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
             }
         } else {
             simpleActionBar.setTitle(getString(R.string.Contacts));
+            if (useContactsHeader()) simpleActionBar.getTitleTextView().setTextSize(20);
         }
 
         if (!hasMainTabs) {
@@ -278,6 +280,8 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                     }
                 } else if (id == delete) {
                     performSelectedContactsDelete();
+                } else if (id == add_contact) {
+                    openNewContact();
                 } else if (id == sort_button) {
                     toggleSort();
                 }
@@ -341,6 +345,9 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         if (!createSecretChat && !returnAsResult) {
             sortItem = menu.addItem(sort_button, sortByName ? R.drawable.msg_contacts_time : R.drawable.msg_contacts_name);
             sortItem.setContentDescription(getString(R.string.AccDescrContactSorting));
+            if (useContactsHeader()) {
+                menu.addItem(add_contact, R.drawable.msg_add).setContentDescription(getString(R.string.CreateNewContact));
+            }
         }
 
         listView = new RecyclerListView(context);
@@ -522,9 +529,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                 //}
 
                 if (view instanceof ViewGroup && ((ViewGroup) view).getChildAt(0) instanceof ContactsEmptyView) {
-                    if (floatingButton != null) {
-                        floatingButton.performClick();
-                    }
+                    if (!createSecretChat && !returnAsResult) openNewContact();
                     return;
                 }
 
@@ -760,16 +765,11 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
             }
         });
 
-        if (!createSecretChat && !returnAsResult) {
+        floatingButton = null;
+        if (!createSecretChat && !returnAsResult && !useContactsHeader()) {
             floatingButton = new FragmentFloatingButton(context, resourceProvider);
             contentView.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParams());
-            floatingButton.setOnClickListener(v -> {
-                if (MessagesController.getInstance(currentAccount).isFrozen()) {
-                    AccountFrozenAlert.show(currentAccount);
-                    return;
-                }
-                new NewContactBottomSheet(ContactsActivity.this, getContext()).show();
-            });
+            floatingButton.setOnClickListener(v -> openNewContact());
 
             floatingButton.setAnimation(R.raw.write_contacts_fab_icon, 44);
             floatingButton.imageView.getAnimatedDrawable().setCurrentFrame(floatingButton.imageView.getAnimatedDrawable().getFramesCount() - 1);
@@ -1391,6 +1391,18 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         }
     }
 
+
+    private boolean useContactsHeader() {
+        return org.telegram.messenger.BuildConfig.MIUIX_UI && hasMainTabs;
+    }
+
+    private void openNewContact() {
+        if (getMessagesController().isFrozen()) {
+            AccountFrozenAlert.show(currentAccount);
+            return;
+        }
+        new NewContactBottomSheet(this, getContext()).show();
+    }
 
     private void checkUi_floatingButtonPosition() {
         if (floatingButton != null) {

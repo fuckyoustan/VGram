@@ -65,7 +65,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         homeNavigation = true;
         this.floating = floating;
         int padding = getResources().getDimensionPixelSize(R.dimen.vgram_navigation_padding);
-        setPadding(0, padding, 0, padding);
+        int side = floating ? dp(10) : 0;
+        setPadding(side, padding, side, padding);
         requestLayout();
     }
 
@@ -88,7 +89,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             width = maxWidthPx;
         }
 
-        final int maxTotalWidthForTabs = width - getPaddingLeft() - getPaddingRight();
+        final int maxTotalWidthForTabs = Math.max(0, width - getPaddingLeft() - getPaddingRight());
         final int minTotalWidthForTabs = Math.min(dp(320), maxTotalWidthForTabs);
 
         int chosenPass = PASS_TEXT_SIZES_DP.length - 1;
@@ -105,7 +106,9 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 final float withMargin = tabsTextWidth[a] + padding * 2;
                 total += withMargin;
             }
-            final boolean fits = total <= maxTotalWidthForTabs;
+            final boolean fits = homeNavigation
+                ? (biggestTabTextWidth + padding * 2) * visibleChildCount <= maxTotalWidthForTabs
+                : total <= maxTotalWidthForTabs;
             if (fits || pass == PASS_TEXT_SIZES_DP.length - 1) {
                 chosenPass = pass;
                 break;

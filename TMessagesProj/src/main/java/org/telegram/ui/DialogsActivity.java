@@ -508,6 +508,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean downloadsItemVisible;
     public ActionBarMenuItem searchItem;
     private ActionBarMenuItem optionsItem;
+    private ActionBarMenuItem composeItem;
     private ActionBarMenuItem speedItem;
     public static boolean switchingTheme;
     private ActionBarMenuItem doneItem;
@@ -3386,6 +3387,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         });
         fragmentSearchFieldWatcher.setDoNotCloseAfterFieldEmpty();
 
+        composeItem = null;
         if (initialDialogsType == DIALOGS_TYPE_DEFAULT) {
             optionsItem = menu.addItem(4, R.drawable.ic_ab_other);
             optionsItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
@@ -3398,6 +3400,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 showItemOptions();
                 return true;
             });
+            if (isMiuixHome()) {
+                composeItem = menu.addItem(5, R.drawable.msg_edit);
+                composeItem.setContentDescription(getString(R.string.NewMessageTitle));
+                composeItem.setOnClickListener(v -> onComposeClick());
+            }
         }
 
         searchItem.setSearchFieldHint(getString(R.string.Search));
@@ -4703,29 +4710,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         contentView.addView(floatingButtonStories, FragmentFloatingButton.createSubButtonLayoutParams());
 
         floatingButton3 = new FragmentFloatingButton(context, resourceProvider);
-        contentView.addView(floatingButton3, FragmentFloatingButton.createDefaultLayoutParams());
-        floatingButton3.setOnClickListener(v -> {
-            if (parentLayout != null && parentLayout.isInPreviewMode()) {
-                finishPreviewFragment();
-                return;
-            }
-            if (initialDialogsType == DIALOGS_TYPE_WIDGET) {
-                if (delegate == null || selectedDialogs.isEmpty()) {
-                    return;
-                }
-                ArrayList<MessagesStorage.TopicKey> topicKeys = new ArrayList<>();
-                for (int i = 0; i < selectedDialogs.size(); i++) {
-                    topicKeys.add(MessagesStorage.TopicKey.of(selectedDialogs.get(i), 0));
-                }
-                delegate.didSelectDialogs(DialogsActivity.this, topicKeys, null, false, notify, scheduleDate, scheduleRepeatPeriod, null);
-            } else {
-                if (MessagesController.getInstance(currentAccount).isFrozen()) {
-                    AccountFrozenAlert.show(currentAccount);
-                    return;
-                }
-                openWriteContacts();
-            }
-        });
+        if (!isMiuixHome()) {
+            contentView.addView(floatingButton3, FragmentFloatingButton.createDefaultLayoutParams());
+            floatingButton3.setOnClickListener(v -> onComposeClick());
+        }
 
         if (!isArchive() && initialDialogsType == DIALOGS_TYPE_DEFAULT) {
             if (MessagesController.getInstance(currentAccount).getMainSettings().getBoolean("storyhint", true)) {
@@ -8908,7 +8896,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final boolean isVisible = !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden);
 
         if (floatingButton3 != null) {
-            floatingButton3.setButtonVisible(isVisible, animated);
+            floatingButton3.setButtonVisible(isVisible && composeItem == null, animated);
         }
         if (floatingButtonStories != null) {
             floatingButtonStories.setButtonVisible(isVisible, animated);
@@ -8924,9 +8912,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             floatingButton3.setTranslationY(baseTranslationY);
         }
         if (floatingButtonStories != null) {
-            floatingButtonStories.setTranslationY(baseTranslationY - dp(52));
+            final float storiesY = composeItem == null ? baseTranslationY - dp(52) : baseTranslationY;
+            floatingButtonStories.setTranslationY(storiesY);
             if (storyHint != null) {
-                storyHint.setTranslationY(baseTranslationY - dp(52));
+                storyHint.setTranslationY(storiesY);
             }
         }
     }
@@ -13459,6 +13448,23 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }, 0);
     }
 
+    private void onComposeClick() {
+        if (parentLayout != null && parentLayout.isInPreviewMode()) {
+            finishPreviewFragment();
+        } else if (initialDialogsType == DIALOGS_TYPE_WIDGET) {
+            if (delegate == null || selectedDialogs.isEmpty()) return;
+            ArrayList<MessagesStorage.TopicKey> topicKeys = new ArrayList<>();
+            for (int i = 0; i < selectedDialogs.size(); i++) {
+                topicKeys.add(MessagesStorage.TopicKey.of(selectedDialogs.get(i), 0));
+            }
+            delegate.didSelectDialogs(this, topicKeys, null, false, notify, scheduleDate, scheduleRepeatPeriod, null);
+        } else if (getMessagesController().isFrozen()) {
+            AccountFrozenAlert.show(currentAccount);
+        } else {
+            openWriteContacts();
+        }
+    }
+
     private void openWriteContacts() {
         Bundle args = new Bundle();
         args.putBoolean("destroyAfterSelect", true);
@@ -14072,6 +14078,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float factor = factor1 * factor2 * factor3;
         FragmentFloatingButton.setAnimatedVisibility(optionsItem, factor);
+        FragmentFloatingButton.setAnimatedVisibility(composeItem, factor * (1f - progressToActionMode));
     }
 
     private void checkUi_itemPasscodeVisibility() {

@@ -461,6 +461,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private boolean callItemVisible;
     private boolean videoCallItemVisible;
     private boolean editItemVisible;
+
+    private boolean useProfileHeaderEdit() {
+        return org.telegram.messenger.BuildConfig.MIUIX_UI && myProfile && hasMainTabs;
+    }
     private ImageView callToActionItem;
 
     private ActionBarMenuItem animatingItem;
@@ -6121,7 +6125,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (actionsView != null) {
                     actionsView.beginApplyingActions();
                     actionsView.addCameraAction();
-                    actionsView.addEditInfo();
+                    if (!useProfileHeaderEdit()) actionsView.addEditInfo();
                     actionsView.addSettings();
                     actionsView.commitActions();
                 } else {
@@ -13022,7 +13026,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (UserObject.isUserSelf(user)) {
                 if (myProfile) {
                     if (actionsView != null) {
-                        editItemVisible = !actionsView.supportsEditInfo();
+                        editItemVisible = useProfileHeaderEdit() || !actionsView.supportsEditInfo();
                     } else {
                         editItemVisible = true;
                     }

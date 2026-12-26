@@ -10,7 +10,7 @@ object HomeLayout {
     @JvmStatic fun floating(value: Any?) = value == "floating"
 
     @JvmStatic fun barWidth(available: Int, floating: Boolean, preferred: Int): Int =
-        if (floating) minOf(available, preferred + preferred * 24 / 320) else available
+        if (floating) minOf(available - 2 * (available * 7 / 100), preferred + preferred * 24 / 320) else available
 
     @JvmStatic fun barBottom(height: Int, inset: Int, floating: Boolean) =
         height + inset + if (floating) height / 8 else 0
