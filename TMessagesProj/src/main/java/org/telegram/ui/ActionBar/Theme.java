@@ -8,6 +8,9 @@
 
 package org.telegram.ui.ActionBar;
 
+import com.vgram.app.ui.MigrationStore;
+import com.vgram.app.ui.ThemeMigration;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.LocaleController.getString;
@@ -1009,7 +1012,7 @@ public class Theme {
             }
         }
 
-        private void save() {
+        private boolean save() {
             try {
                 String key = getKey();
                 SharedPreferences themeConfig = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
@@ -1027,9 +1030,10 @@ public class Theme {
                 jsonObject.put("wMotion", isMotion);
                 jsonObject.put("pIntensity", intensity);
                 editor.putString(key, jsonObject.toString());
-                editor.commit();
+                return editor.commit();
             } catch (Throwable e) {
                 FileLog.e(e);
+                return false;
             }
         }
 
@@ -3811,9 +3815,6 @@ public class Theme {
         themes.add(themeInfo);
         themesDict.put("Night", themeInfo);
 
-        ThemeInfo miuixDay = registerMiuix(false);
-        ThemeInfo miuixNight = registerMiuix(true);
-
         String themesString = themeConfig.getString("themes2", null);
 
         int remoteVersion = themeConfig.getInt("remote_version", 0);
@@ -3863,10 +3864,11 @@ public class Theme {
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
         try {
             final ThemeInfo themeDarkBlue = themesDict.get("Dark Blue");
-            if (org.telegram.messenger.BuildConfig.MIUIX_UI && !preferences.contains("theme") &&
+            migrateLegacyThemes(preferences, themeConfig);
+            if (!preferences.contains("theme") &&
                     !preferences.contains("nighttheme") && !themeConfig.contains("lastDayTheme") &&
                     !themeConfig.contains("lastDarkTheme")) {
-                preferences.edit().putString("theme", miuixDay.name).putString("nighttheme", miuixNight.name).apply();
+                preferences.edit().putString("theme", "Day").putString("nighttheme", "Night").apply();
             }
 
             String theme = preferences.getString("theme", null);
@@ -3877,7 +3879,7 @@ public class Theme {
                 applyingTheme = themeDarkBlue;
                 applyingTheme.currentAccentId = 9;
             } else if (theme != null) {
-                applyingTheme = themesDict.get(theme);
+                applyingTheme = themesDict.get(ThemeMigration.base(theme));
                 if (applyingTheme != null && !themeConfig.contains("lastDayTheme")) {
                     SharedPreferences.Editor editor = themeConfig.edit();
                     editor.putString("lastDayTheme", applyingTheme.getKey());
@@ -3893,7 +3895,7 @@ public class Theme {
                 currentNightTheme = themeDarkBlue;
                 themeDarkBlue.currentAccentId = 9;
             } else if (theme != null) {
-                ThemeInfo t = themesDict.get(theme);
+                ThemeInfo t = themesDict.get(ThemeMigration.base(theme));
                 if (t != null) {
                     currentNightTheme = t;
                 }
@@ -3905,9 +3907,24 @@ public class Theme {
                 editor.commit();
             }
 
+            loadNightSettings(preferences);
+        } catch (Exception e) {
+            FileLog.e(e);
+            throw new RuntimeException(e);
+        }
+        finishThemeLoad(preferences, applyingTheme);
+    }
+
+    private static void migrateLegacyThemes(SharedPreferences preferences, SharedPreferences themeConfig) {
+            ArrayList<ThemeInfo> sources = new ArrayList<>(themesDict.values());
+            boolean migrate = !themeConfig.getBoolean("vgram.ios.migrated", false);
+            if (migrate) {
+                sources.add(legacyTheme(false));
+                sources.add(legacyTheme(true));
+            }
             SharedPreferences.Editor oldEditor = null;
             SharedPreferences.Editor oldEditorNew = null;
-            for (ThemeInfo info : themesDict.values()) {
+            for (ThemeInfo info : sources) {
                 if (info.assetName != null && info.accentBaseColor != 0) {
                     String accents = themeConfig.getString("accents_" + info.assetName, null);
                     info.currentAccentId = themeConfig.getInt("accent_current_" + info.assetName, info.firstAccentIsDefault ? DEFALT_THEME_ACCENT_ID : 0);
@@ -4058,6 +4075,68 @@ public class Theme {
                 oldEditorNew.commit();
             }
 
+            if (!migrate) return;
+            for (ThemeInfo source : sources.subList(sources.size() - 2, sources.size())) {
+                ThemeInfo target = themesDict.get(ThemeMigration.base(source.name));
+                if (target == null) return;
+                for (ThemeAccent accent : source.themeAccents) {
+                    if (accent.id < 100 && accent.overrideWallpaper == null) continue;
+                    String key = "vgram.ios." + source.name + "." + accent.id;
+                    if (themeConfig.getBoolean(key + ".copied", false)) continue;
+                    if (!ThemeMigration.migrate(source.name, target.name, new MigrationStore() {
+                        @Override public int reserveId(String from, String to) {
+                            int id = themeConfig.getInt(key, -1);
+                            if (id >= 100 && target.themeAccentsMap.get(id) == null) return id;
+                            java.util.HashSet<Integer> used = new java.util.HashSet<>();
+                            for (ThemeAccent item : target.themeAccents) used.add(item.id);
+                            id = ThemeMigration.nextId(used, target.lastAccentId + 1);
+                            return themeConfig.edit().putInt(key, id).commit() ? id : -1;
+                        }
+
+                        @Override public boolean copyVariant(String from, String to, int id) {
+                            ThemeAccent copy = new ThemeAccent(accent);
+                            copy.accentColor2 = accent.accentColor2;
+                            copy.parentTheme = target;
+                            copy.id = id;
+                            copy.info = null;
+                            OverrideWallpaperInfo wall = accent.overrideWallpaper;
+                            if (wall != null) {
+                                copy.overrideWallpaper = new OverrideWallpaperInfo(wall, target, copy);
+                                if ((!TextUtils.isEmpty(wall.fileName) && TextUtils.isEmpty(copy.overrideWallpaper.fileName))
+                                        || (!TextUtils.isEmpty(wall.originalFileName) && TextUtils.isEmpty(copy.overrideWallpaper.originalFileName))
+                                        || !copy.overrideWallpaper.save()) return false;
+                            }
+                            target.themeAccents.add(0, copy);
+                            target.themeAccentsMap.put(id, copy);
+                            target.lastAccentId = Math.max(id, target.lastAccentId);
+                            sortAccents(target);
+                            return true;
+                        }
+
+                        @Override public boolean commitIfUnchanged(String from, String to, int id) {
+                            if (source.currentAccentId == accent.id && (from.equals(preferences.getString("theme", null))
+                                    || from.equals(preferences.getString("nighttheme", null)))) target.setCurrentAccentId(id);
+                            return persistAccents(target, true, false, false, false, true,
+                                    themeConfig.edit().putBoolean(key + ".copied", true));
+                        }
+                    })) return;
+                }
+            }
+            if (mapLegacyKeys(preferences, "theme", "nighttheme") && mapLegacyKeys(themeConfig, "lastDayTheme", "lastDarkTheme")) {
+                themeConfig.edit().putBoolean("vgram.ios.migrated", true).commit();
+            }
+    }
+
+    private static boolean mapLegacyKeys(SharedPreferences preferences, String... keys) {
+        SharedPreferences.Editor editor = preferences.edit();
+        for (String key : keys) {
+            String old = preferences.getString(key, null);
+            if (old != null && !old.equals(ThemeMigration.base(old))) editor.putString(key, ThemeMigration.base(old));
+        }
+        return editor.commit();
+    }
+
+    private static void loadNightSettings(SharedPreferences preferences) {
             selectedAutoNightType = preferences.getInt("selectedAutoNightType", Build.VERSION.SDK_INT >= 29 ? AUTO_NIGHT_TYPE_SYSTEM : AUTO_NIGHT_TYPE_NONE);
             autoNightScheduleByLocation = preferences.getBoolean("autoNightScheduleByLocation", false);
             autoNightBrighnessThreshold = preferences.getFloat("autoNightBrighnessThreshold", 0.25f);
@@ -4079,10 +4158,9 @@ public class Theme {
                 autoNightLocationLongitude = 10000;
             }
             autoNightLastSunCheckDay = preferences.getInt("autoNightLastSunCheckDay", -1);
-        } catch (Exception e) {
-            FileLog.e(e);
-            throw new RuntimeException(e);
-        }
+    }
+
+    private static void finishThemeLoad(SharedPreferences preferences, ThemeInfo applyingTheme) {
         if (applyingTheme == null) {
             applyingTheme = defaultTheme;
         } else {
@@ -5241,7 +5319,7 @@ public class Theme {
         previousTheme = null;
     }
 
-    private static ThemeInfo registerMiuix(boolean dark) {
+    private static ThemeInfo legacyTheme(boolean dark) {
         ThemeInfo info = new ThemeInfo();
         info.name = dark ? "Miuix Night" : "Miuix Day";
         info.assetName = dark ? "miuixnight.attheme" : "miuixday.attheme";
@@ -5251,8 +5329,6 @@ public class Theme {
         info.previewInColor = dark ? 0xff242629 : 0xffffffff;
         info.previewOutColor = dark ? 0xff193b65 : 0xffdcebff;
         info.setAccentColorOptions(new int[]{dark ? 0xff8bbeff : 0xff005bc2});
-        themes.add(info);
-        themesDict.put(info.name, info);
         return info;
     }
 
@@ -6092,9 +6168,14 @@ public class Theme {
     }
 
     public static void saveThemeAccents(ThemeInfo theme, boolean save, boolean remove, boolean indexOnly, boolean upload, boolean migration) {
+        persistAccents(theme, save, remove, indexOnly, upload, migration, null);
+    }
+
+    private static boolean persistAccents(ThemeInfo theme, boolean save, boolean remove, boolean indexOnly, boolean upload, boolean migration, SharedPreferences.Editor pending) {
+        boolean saved = true;
         if (save) {
             SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
-            SharedPreferences.Editor editor = preferences.edit();
+            SharedPreferences.Editor editor = pending != null ? pending : preferences.edit();
             if (!indexOnly) {
                 int N = theme.themeAccents.size();
                 int count = Math.max(0, N - theme.defaultAccentCount);
@@ -6138,7 +6219,7 @@ public class Theme {
                 }
             }
             editor.putInt("accent_current_" + theme.assetName, theme.currentAccentId);
-            editor.commit();
+            saved = editor.commit();
         } else {
             if (theme.prevAccentId != -1) {
                 if (remove) {
@@ -6162,6 +6243,7 @@ public class Theme {
             }
         }
         theme.prevAccentId = -1;
+        return saved;
     }
 
     private static void saveOtherThemes(boolean full) {
