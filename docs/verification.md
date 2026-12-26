@@ -53,11 +53,21 @@ Permukaan netral membedakan daftar dan percakapan. Biru menandai tindakan utama 
 
 ### Matriks layar percakapan Miuix
 
+[Pemeriksaan awal](https://github.com/fuckyoustan/VGram/actions/runs/51918578954) lulus pada `4dbe39eb6`. Setelah tinjauan independen, [delapan pemeriksaan sumber](https://github.com/fuckyoustan/VGram/actions/runs/51921951681) gagal pada `48c05a7e2`. Tes ini memeriksa kaitan antara kontrol Android dan logika tata letak. Tes JVM menghitung ruang judul dan tinggi header serta mengukur kontras warna aset pada gelembung biasa dan terpilih.
+
+[Verifikasi perbaikan `739728222`](https://github.com/fuckyoustan/VGram/actions/runs/51922814520) lulus setelah perubahan pada tombol Stop bot, jarak tombol lampiran, pengukuran header, sasaran sentuh avatar dan timer, warna pesan serta radius media. Job `verify` meluluskan 46 tes Python, 2 tes Rust, pemeriksaan JVM dan JNI, tes Miuix serta kompilasi Java Telegram. Semua job distribusi dilewati. Run ini tidak menghasilkan APK atau artefak unduhan.
+
+Telegram tetap menggambar gelembung teks, kutipan, reaksi dan kontrol suara. Batas radius gambar mengikuti sisi terpendek media. Saat merekam, meninjau rekaman atau mengirim pesan berbayar, kolom tulis memakai latar penuh agar kontrol asli tetap muat.
+
 Belum diuji di perangkat. Catat model, versi Android, versi Beta dan hasil tiap baris. Ulangi dalam tema siang dan malam.
 
 | Kondisi | Tindakan dan hasil yang diperiksa |
 | --- | --- |
 | Ponsel 320 dp, teks 200%, RTL, TalkBack | Buka chat pribadi, grup, channel, bot dan Secret Chat. Nama panjang terpotong dengan elipsis. Perubahan status tidak menggeser avatar ke menu. Periksa urutan fokus, label, tombol kembali dan sasaran sentuh 48 dp. |
+| Secret Chat dan grup | Ubah nama dan tunggu indikator mengetik. Periksa ikon gembok, judul dan status saat menutup pencarian. Dengan TalkBack, pilih timer dan avatar secara terpisah. Pastikan masing-masing membuka pengaturan waktu dan profil. |
+| Bot sedang merespons | Ketik draf baru. Ketuk lalu uji tekan lama di tepi atas dan kiri tombol Stop. Draf tetap tersimpan dan menu kirim tidak terbuka. Periksa fokus TalkBack saat tombol kirim aktif kembali. |
+| Lampiran, jadwal, tombol bot dan notifikasi channel | Ketuk sisi yang berdekatan pada setiap pasangan tombol. Pastikan hanya aksi yang dipilih berjalan dan teks tidak tertutup. |
+| Pesan keluar biasa dan terpilih | Baca waktu, durasi suara, kutipan media, bilah polling dan tautan hasil. Ulangi untuk pesan masuk, lalu gulir bolak-balik antara foto dengan keterangan panjang, stiker dan video bulat. |
 | Jaringan lambat, lalu tersambung | Buka profil dari avatar. Setelah info pengguna dimuat, cek izin panggilan dan pencarian di menu. Masuk dan keluar dari pencarian, seleksi dan edit. Pastikan hanya satu toolbar muncul. |
 | Wallpaper terang dan ramai, tema khusus | Ganti tema sambil menggulir cepat melewati tanggal, kutipan, reaksi, album, stiker dan pesan suara. Periksa warna, sudut kelompok, waktu dan centang. Pilih opsi polling, buka hasil, putar suara dan geser posisi pemutaran. |
 | Rotasi, animasi dinonaktifkan, keyboard layar dan fisik | Buka emoji, lampiran dan balasan. Ketik beberapa baris, hapus lalu kirim. Cek posisi kapsul, mikrofon, kirim dan tombol pesan terbaru terhadap keyboard dan bilah navigasi. |
