@@ -10,7 +10,10 @@ class HomeLayoutTest {
 
     @Test fun navigationFitsAvailableSpace() {
         assertEquals(320, HomeLayout.barWidth(320, false, 320))
-        assertEquals(320, HomeLayout.barWidth(320, true, 320))
+        assertEquals(276, HomeLayout.barWidth(320, true, 320))
+        assertEquals(336, HomeLayout.barWidth(390, true, 320))
+        assertEquals(552, HomeLayout.barWidth(640, true, 640))
+        assertEquals(0, HomeLayout.barWidth(0, true, 320))
         assertEquals(344, HomeLayout.barWidth(600, true, 320))
         assertEquals(600, HomeLayout.barWidth(600, false, 320))
         for (inset in listOf(0, 24)) {

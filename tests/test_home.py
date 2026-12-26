@@ -7,6 +7,25 @@ UI = ROOT / 'java/org/telegram/ui'
 
 
 class HomeIntegration(TestCase):
+    def test_main_headers_share_the_existing_create_actions(self):
+        chats = (UI / 'DialogsActivity.java').read_text(encoding='utf8')
+        contacts = (UI / 'ContactsActivity.java').read_text(encoding='utf8')
+        self.assertTrue('composeItem.setContentDescription(getString(R.string.NewMessageTitle))' in chats)
+        self.assertTrue('composeItem.setOnClickListener' in chats)
+        self.assertTrue('setAnimatedVisibility(composeItem,' in chats)
+        self.assertTrue('if (!isMiuixHome())' in chats.split('floatingButton3 = new FragmentFloatingButton', 1)[1].split('contentView.addView(floatingButton3', 1)[0])
+        self.assertTrue('menu.addItem(add_contact,' in contacts)
+        self.assertGreaterEqual(contacts.count('openNewContact()'), 3)
+
+    def test_self_edit_and_settings_groups(self):
+        profile = (UI / 'ProfileActivity.java').read_text(encoding='utf8')
+        settings = (UI / 'SettingsActivity.java').read_text(encoding='utf8')
+        self.assertTrue('if (!useProfileHeaderEdit())' in profile)
+        groups = settings.split('SettingCell.Factory.of(1,', 1)[1].split('SettingCell.Factory.of(10,', 1)[0]
+        self.assertGreaterEqual(groups.count('UItem.asShadow(null)'), 2)
+        for item in (2, 3, 5, 6, 7, 8, 9):
+            self.assertEqual(groups.count(f'SettingCell.Factory.of({item},'), 1)
+
     def test_indonesian_and_default_navigation_labels(self):
         for locale, labels in [('values', ('Navigation style', 'Fixed', 'Floating', 'Pinned', 'Recent')),
                                ('values-in', ('Gaya navigasi', 'Tetap', 'Mengambang', 'Disematkan', 'Terbaru'))]:
