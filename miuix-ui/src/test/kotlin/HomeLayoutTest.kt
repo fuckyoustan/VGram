@@ -3,6 +3,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HomeLayoutTest {
+    @Test fun narrowHeaderUsesFreeSpaceWithoutOverlappingActions() {
+        assertEquals(18, HomeLayout.titleInset(320, 140, 180, 18))
+        assertEquals(90, HomeLayout.titleInset(320, 140, 90, 18))
+        assertEquals(140, HomeLayout.titleInset(600, 140, 90, 18))
+        assertEquals(64, HomeLayout.titleInset(320, 140, 180, 64))
+    }
+
     @Test fun fixedUnlessExplicitlyFloating() {
         for (value in listOf(null, 42, "fixed", "other")) assertFalse(HomeLayout.floating(value))
         assertTrue(HomeLayout.floating("floating"))

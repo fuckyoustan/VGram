@@ -7,6 +7,20 @@ UI = ROOT / 'java/org/telegram/ui'
 
 
 class HomeIntegration(TestCase):
+    def test_contacts_header_can_use_free_space_opposite_actions(self):
+        contacts = (UI / 'ContactsActivity.java').read_text(encoding='utf8')
+        bar = (UI / 'ActionBar/SimpleActionBar.java').read_text(encoding='utf8')
+        self.assertTrue('simpleActionBar.setFitTitleBesideMenu(' in contacts)
+        self.assertTrue('HomeLayout.titleInset(' in bar)
+
+    def test_contacts_import_uses_visible_action(self):
+        host = (UI / 'DialogsActivity.java').read_text(encoding='utf8')
+        start = host.split('id == NotificationCenter.forceImportContactsStart)', 1)[1].split('} else if', 1)[0]
+        done = host.split('id == NotificationCenter.contactsDidLoad)', 1)[1].split('} else if', 1)[0]
+        self.assertIn('setContactsImportProgress(true)', start)
+        self.assertIn('setContactsImportProgress(false)', done)
+        self.assertTrue('composeItem.addView(composeProgress' in host)
+
     def test_main_headers_share_the_existing_create_actions(self):
         chats = (UI / 'DialogsActivity.java').read_text(encoding='utf8')
         contacts = (UI / 'ContactsActivity.java').read_text(encoding='utf8')
