@@ -134,6 +134,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private float gestureSelectedOverride;
     private boolean skipDrawSelector;
     private boolean homeTab;
+    private long glintStart;
 
     public void setHomeTab() {
         homeTab = true;
@@ -168,7 +169,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             paintCounterBackground.setStrokeWidth(dp(2));
             canvas.drawRoundRect(dp(1), dp(1), viewWidth - dp(1), getHeight() - dp(1), dp(16), dp(16), paintCounterBackground);
             paintCounterBackground.setStyle(Paint.Style.FILL);
-        } else if (!homeTab && selectedFactor > 0 && !skipDrawSelector) {
+        } else if (selectedFactor > 0 && !skipDrawSelector) {
             final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor);
 
             paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
@@ -178,6 +179,15 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             canvas.save();
             canvas.scale(s, s, tmpRectF.centerX(), tmpRectF.centerY());
             canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
+            if (homeTab && glintStart != 0) {
+                float progress = (android.os.SystemClock.uptimeMillis() - glintStart) / 340f;
+                if (progress < 1f) {
+                    float x = viewWidth * (.24f + .52f * progress);
+                    paintCounterBackground.setColor(Theme.multAlpha(colorSelected, .32f * (float) Math.sin(progress * Math.PI)));
+                    canvas.drawRoundRect(x - dp(7), 0, x + dp(7), dp(2), dp(1), dp(1), paintCounterBackground);
+                    postInvalidateOnAnimation();
+                } else glintStart = 0;
+            }
             canvas.restore();
         }
 
@@ -254,7 +264,12 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     }
 
     public void setSelected(boolean selected, boolean animated) {
-        if (homeTab) super.setSelected(selected);
+        if (homeTab) {
+            animated &= org.telegram.ui.Components.blur3.IosGlass.motionAllowed();
+            if (selected && !isSelected() && animated) glintStart = android.os.SystemClock.uptimeMillis();
+            if (!selected || !animated) glintStart = 0;
+            super.setSelected(selected);
+        }
         isSelectedAnimator.setValue(selected, animated);
         checkPlayAnimation(animated);
 

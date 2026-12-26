@@ -22,7 +22,6 @@ import androidx.dynamicanimation.animation.SpringForce;
 import android.util.Log;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedLinearLayout;
@@ -59,16 +58,6 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private static final int[] PASS_PADDINGS_DP = {16, 8, 4};
 
     private int maxWidthPx;
-    private boolean homeNavigation, floating;
-
-    public void setHomeNavigation(boolean floating) {
-        homeNavigation = true;
-        this.floating = floating;
-        int padding = getResources().getDimensionPixelSize(R.dimen.vgram_navigation_padding);
-        int side = floating ? dp(10) : 0;
-        setPadding(side, padding, side, padding);
-        requestLayout();
-    }
 
     public void setMaxWidth(int maxWidthPx) {
         if (this.maxWidthPx != maxWidthPx) {
@@ -83,13 +72,11 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         final int height = MeasureSpec.getSize(heightMeasureSpec);
         final int tabHeight = height - getPaddingTop() - getPaddingBottom();
 
-        if (homeNavigation) {
-            width = com.vgram.app.ui.HomeLayout.barWidth(width, floating, dp(320));
-        } else if (maxWidthPx > 0 && width > maxWidthPx) {
+        if (maxWidthPx > 0 && width > maxWidthPx) {
             width = maxWidthPx;
         }
 
-        final int maxTotalWidthForTabs = Math.max(0, width - getPaddingLeft() - getPaddingRight());
+        final int maxTotalWidthForTabs = width - getPaddingLeft() - getPaddingRight();
         final int minTotalWidthForTabs = Math.min(dp(320), maxTotalWidthForTabs);
 
         int chosenPass = PASS_TEXT_SIZES_DP.length - 1;
@@ -106,9 +93,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 final float withMargin = tabsTextWidth[a] + padding * 2;
                 total += withMargin;
             }
-            final boolean fits = homeNavigation
-                ? (biggestTabTextWidth + padding * 2) * visibleChildCount <= maxTotalWidthForTabs
-                : total <= maxTotalWidthForTabs;
+            final boolean fits = total <= maxTotalWidthForTabs;
             if (fits || pass == PASS_TEXT_SIZES_DP.length - 1) {
                 chosenPass = pass;
                 break;
@@ -158,14 +143,14 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             }
         }
 
-        int visibleIndex = 0;
         int l = 0;
         for (int a = 0, N = getChildCount(); a < N; a++) {
             if (!isViewVisible(getChildAt(a))) {
                 continue;
             }
 
-            tabsWidth[a] = homeNavigation ? (++visibleIndex * maxTotalWidthForTabs / visibleChildCount) - l : Math.round(tabsTextWidthWithMargin[a]);
+            int equalWidth = maxTotalWidthForTabs / Math.max(1, visibleChildCount);
+            tabsWidth[a] = Math.min(dp(76), equalWidth);
             tabsLeftPos[a] = l;
             l += tabsWidth[a];
         }

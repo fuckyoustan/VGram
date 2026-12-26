@@ -162,7 +162,7 @@ public class FilterTabsView extends FrameLayout {
             }
             width += counterResultWidth;
 
-            return Math.max(homeStyle ? listView.getLayoutParams().height - dp(TAB_PADDING_WIDTH) : dp(16), width);
+            return Math.max(dp(16), width);
         }
 
         public boolean setTitle(String newTitle, ArrayList<TLRPC.MessageEntity> newEntities, boolean noanimate) {
@@ -833,19 +833,6 @@ public class FilterTabsView extends FrameLayout {
 
     private int scrollingToChild = -1;
     private final GradientDrawable selectorDrawable;
-    private boolean homeStyle;
-
-    public void setHomeStyle() {
-        homeStyle = true;
-        int padding = getResources().getDimensionPixelSize(R.dimen.vgram_folder_padding);
-        setPadding(0, padding, 0, padding);
-        int height = getResources().getDimensionPixelSize(R.dimen.vgram_folder_target);
-        listView.getLayoutParams().height = height;
-        if (unreadOnlyBanner != null) ((LayoutParams) unreadOnlyBanner.getLayoutParams()).topMargin = height;
-        listView.requestLayout();
-        selectorDrawable.setCornerRadius(dp(1.5f));
-        invalidate();
-    }
 
     private int tabLineColorKey = Theme.key_actionBarTabLine;
     private int activeTextColorKey = Theme.key_actionBarTabActiveText;
@@ -1245,9 +1232,7 @@ public class FilterTabsView extends FrameLayout {
         unreadOnlyBannerVisible = visible;
         if (visible && unreadOnlyBanner == null) {
             unreadOnlyBanner = new UnreadOnlyBanner(getContext());
-            LayoutParams params = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, UNREAD_ONLY_BANNER_HEIGHT_DP, Gravity.TOP);
-            params.topMargin = listView.getLayoutParams().height;
-            addView(unreadOnlyBanner, params);
+            addView(unreadOnlyBanner, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, UNREAD_ONLY_BANNER_HEIGHT_DP, Gravity.TOP, 0, TABS_HEIGHT_DP, 0, 0));
         }
         if (unreadOnlyBannerAnimator != null) {
             unreadOnlyBannerAnimator.cancel();
@@ -1662,13 +1647,8 @@ public class FilterTabsView extends FrameLayout {
             final float add = additionalTabWidth / 2f;
 
             final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);
-            if (homeStyle) {
-                int bottom = listView.getBottom() - dp(3);
-                selectorDrawable.setBounds((int) indicatorX, bottom - dp(3), (int) (indicatorX + indicatorWidth), bottom);
-            } else {
-                selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));
-                selectorDrawable.setAlpha(31);
-            }
+            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));
+            selectorDrawable.setAlpha(31);
             selectorDrawable.draw(canvas);
             canvas.restore();
         }
@@ -1687,7 +1667,7 @@ public class FilterTabsView extends FrameLayout {
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         canvas.save();
-        if (!homeStyle) canvas.clipPath(clipPath);
+        canvas.clipPath(clipPath);
         super.dispatchDraw(canvas);
         if (unreadOnlyBannerProgress > 0 && unreadOnlyBanner != null) {
             final int wasAlpha = Theme.dividerPaint.getAlpha();
@@ -1746,7 +1726,7 @@ public class FilterTabsView extends FrameLayout {
                 updateTabsWidths();
             }
         }
-        final int height = getPaddingTop() + listView.getLayoutParams().height + getPaddingBottom() + (int) getUnreadOnlyBannerHeight();
+        final int height = getPaddingTop() + dp(TABS_HEIGHT_DP) + getPaddingBottom() + (int) getUnreadOnlyBannerHeight();
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
     }
 

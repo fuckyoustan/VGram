@@ -8,8 +8,6 @@
 
 package org.telegram.ui.Cells;
 
-import com.vgram.app.ui.HomeLayout;
-
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.LocaleController.getString;
@@ -172,8 +170,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private boolean drawCommunityAvatar;
     private boolean isShareToStoryCell;
     public ShareDialogCell.RepostStoryDrawable repostStoryDrawable;
-    public int avatarStart = org.telegram.messenger.BuildConfig.MIUIX_UI ? 15 : 11;
-    public int messagePaddingStart = org.telegram.messenger.BuildConfig.MIUIX_UI ? 76 : 72;
+    public int avatarStart = 11;
+    public int messagePaddingStart = avatarStart + 61;
     public int heightDefault = 70;
     public int heightThreeLines = 76;
     public int addHeightForTags = 3;
@@ -189,65 +187,6 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private boolean needEmoji;
     private boolean hasNameInMessage;
     private TextPaint currentMessagePaint;
-    private int homeKind, homeBoundary;
-    private String homeHeading;
-    private Path homeShape;
-    private TextPaint homeName, homePreview, previewSource;
-
-    public static int homeHeadingHeight(Context context) {
-        return dp(20) + Math.round(18 * context.getResources().getDisplayMetrics().scaledDensity);
-    }
-
-    private static int homeTextGrowth(Context context, int sp) {
-        android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
-        return Math.max(0, Math.round(sp * (metrics.scaledDensity - metrics.density)));
-    }
-
-    public static int homeExtraHeight(Context context, boolean threeLines, boolean forum) {
-        return (threeLines || forum ? 0 : dp(4)) + homeTextGrowth(context, threeLines || forum ? 61 : 42);
-    }
-
-    public void setHomeGroup(int kind, int boundary) {
-        if (kind == homeKind && boundary == homeBoundary) return;
-        homeKind = kind;
-        homeBoundary = boundary;
-        homeHeading = (boundary & HomeLayout.FIRST) == 0 ? null : getString(kind == HomeLayout.PINNED ? R.string.VgramPinned : R.string.VgramRecent);
-        android.view.ViewGroup.MarginLayoutParams lp = (android.view.ViewGroup.MarginLayoutParams) getLayoutParams();
-        lp.leftMargin = lp.rightMargin = kind == 0 ? 0 : dp(12);
-        lp.topMargin = homeHeading == null ? 0 : homeHeadingHeight(getContext());
-        if (kind != 0 && homeShape == null) {
-            homeShape = new Path();
-            homeName = new TextPaint();
-            homePreview = new TextPaint();
-        }
-        updateLayout = true;
-        requestLayout();
-        invalidate();
-    }
-
-    public void drawHomeHeading(Canvas canvas, Paint paint, float left, float top) {
-        if (homeHeading == null) return;
-        paint.setTextSize(14 * getResources().getDisplayMetrics().scaledDensity);
-        paint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
-        paint.setAlpha(Math.round(paint.getAlpha() * getAlpha()));
-        paint.setTextAlign(LocaleController.isRTL ? Paint.Align.RIGHT : Paint.Align.LEFT);
-        canvas.drawText(homeHeading, left + (LocaleController.isRTL ? getWidth() - dp(14) : dp(14)),
-                top - dp(8) - paint.descent(), paint);
-    }
-
-    @Override
-    public void draw(Canvas canvas) {
-        if (homeKind == 0) {
-            super.draw(canvas);
-            return;
-        }
-        int save = canvas.save();
-        if (homeBoundary != 0) canvas.clipPath(homeShape);
-        else canvas.clipRect(0, 0, getWidth(), getHeight());
-        canvas.drawColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
-        super.draw(canvas);
-        canvas.restoreToCount(save);
-    }
     private Paint buttonBackgroundPaint;
     CanvasButton canvasButton;
     DialogCellDelegate delegate;
@@ -1138,14 +1077,20 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         } else {
             height = getCollapsedHeight();
         }
-        if (homeKind != 0) {
-            height += homeExtraHeight(getContext(), useForceThreeLines || SharedConfig.useThreeLinesLayout, isForumCell() && !isTransitionSupport && !collapsed);
-        }
         return height;
+    }
+
+    private boolean regularChatRow() {
+        return parentFragment != null && !isTopic && !isForumCell() && !isTransitionSupport;
+    }
+
+    private int rowTextOffset() {
+        return regularChatRow() ? dp(5) : 0;
     }
 
     private int getCollapsedHeight() {
         int height = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? heightThreeLines : heightDefault);
+        height += dp(com.vgram.app.ui.HomeLayout.rowExtra(regularChatRow()));
         if (useSeparator || true) {
             height += 1;
         }
@@ -1172,12 +1117,6 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     int lastSize;
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-        if (homeBoundary != 0) {
-            float t = (homeBoundary & HomeLayout.FIRST) != 0 ? dp(16) : 0;
-            float b = (homeBoundary & HomeLayout.LAST) != 0 ? dp(16) : 0;
-            homeShape.rewind();
-            homeShape.addRoundRect(0, 0, right - left, bottom - top, new float[]{t,t,t,t,b,b,b,b}, Path.Direction.CW);
-        }
         if (currentDialogId == 0 && customDialog == null) {
             return;
         }
@@ -1185,7 +1124,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             emojiStatusView.layout(0, 0, dp(22), dp(22));
         }
         if (checkBox != null) {
-            int paddingStart = dp(messagePaddingStart - (useForceThreeLines || SharedConfig.useThreeLinesLayout ? 29 : 27));
+            int paddingStart = (regularChatRow() ? dp(avatarStart) + dp(61) : dp(messagePaddingStart)) - dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 29 : 27);
             int x, y;
             if (inPreviewMode) {
                 x = dp(8);//LocaleController.isRTL ? (right - left) - paddingStart : paddingStart;
@@ -2517,12 +2456,6 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
         }
         try {
-            TextPaint labelPaint = Theme.dialogs_namePaint[paintIndex];
-            if (homeKind != 0) {
-                homeName.set(labelPaint);
-                homeName.setTextSize(17 * getResources().getDisplayMetrics().scaledDensity);
-                labelPaint = homeName;
-            }
             int ellipsizeWidth = nameWidth - dp(12);
             if (ellipsizeWidth < 0) {
                 ellipsizeWidth = 0;
@@ -2538,11 +2471,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             } else if (isForChannelSubscriberCell) {
                 channelShouldUseLineWidth = nameStringFinal.length() == TextUtils.ellipsize(nameStringFinal, Theme.dialogs_namePaint[paintIndex], ellipsizeWidth, TextUtils.TruncateAt.END).length();
             }
-            nameIsEllipsized = labelPaint.measureText(nameStringFinal.toString()) > ellipsizeWidth;
+            nameIsEllipsized = Theme.dialogs_namePaint[paintIndex].measureText(nameStringFinal.toString()) > ellipsizeWidth;
             if (!twoLinesForName) {
-                nameStringFinal = TextUtils.ellipsize(nameStringFinal, labelPaint, ellipsizeWidth, TextUtils.TruncateAt.END);
+                nameStringFinal = TextUtils.ellipsize(nameStringFinal, Theme.dialogs_namePaint[paintIndex], ellipsizeWidth, TextUtils.TruncateAt.END);
             }
-            nameStringFinal = Emoji.replaceEmoji(nameStringFinal, labelPaint.getFontMetricsInt(), false);
+            nameStringFinal = Emoji.replaceEmoji(nameStringFinal, Theme.dialogs_namePaint[paintIndex].getFontMetricsInt(), false);
             if (message != null && message.hasHighlightedWords()) {
                 CharSequence s = AndroidUtilities.highlightText(nameStringFinal, message.highlightedWords, resourcesProvider);
                 if (s != null) {
@@ -2550,9 +2483,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 }
             }
             if (twoLinesForName) {
-                nameLayout = StaticLayoutEx.createStaticLayout(nameStringFinal, labelPaint, ellipsizeWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false, TextUtils.TruncateAt.END, ellipsizeWidth, 2);
+                nameLayout = StaticLayoutEx.createStaticLayout(nameStringFinal, Theme.dialogs_namePaint[paintIndex], ellipsizeWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false, TextUtils.TruncateAt.END, ellipsizeWidth, 2);
             } else {
-                nameLayout = new StaticLayout(nameStringFinal, labelPaint, Math.max(ellipsizeWidth, nameWidth), Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
+                nameLayout = new StaticLayout(nameStringFinal, Theme.dialogs_namePaint[paintIndex], Math.max(ellipsizeWidth, nameWidth), Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
             }
             nameLayoutTranslateX = nameLayoutEllipsizeByGradient && nameLayout.isRtlCharAt(0) ? -dp(36) : 0;
             nameLayoutEllipsizeLeft = nameLayout.isRtlCharAt(0);
@@ -2613,11 +2546,6 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             for (int i = 0; i < thumbImage.length; ++i) {
                 thumbImage[i].setImageCoords(thumbLeft + (thumbSize + 2) * i, avatarTop + dp(30) + (twoLinesForName ? dp(20) : 0) - (!(useForceThreeLines || SharedConfig.useThreeLinesLayout) && tags != null && !tags.isEmpty() ? dp(9) : 0), dp(thumbSize), dp(thumbSize));
             }
-        }
-        if (homeKind != 0) {
-            float x = LocaleController.isRTL ? getMeasuredWidth() - dp(60) : dp(12);
-            float y = (getMeasuredHeight() - dp(48)) / 2f;
-            storyParams.originalAvatarRect.set(x, y, x + dp(48), y + dp(48));
         }
         if (LocaleController.isRTL) {
             tagsRight = getMeasuredWidth() - dp(messagePaddingStart);
@@ -2871,17 +2799,6 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         if (twoLinesForName) {
             messageTop += dp(20);
         }
-        if (homeKind != 0) {
-            int shift = homeTextGrowth(getContext(), 22);
-            messageTop += shift;
-            messageNameTop += shift;
-            buttonTop += shift;
-            for (int i = 0; i < thumbsCount; i++) thumbImage[i].setImageY(thumbImage[i].getImageY() + shift);
-            previewSource = currentMessagePaint;
-            homePreview.set(previewSource);
-            homePreview.setTextSize(14 * getResources().getDisplayMetrics().scaledDensity);
-            currentMessagePaint = homePreview;
-        }
         animatedEmojiStack2 = AnimatedEmojiSpan.update(AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, this, animatedEmojiStack2, messageNameLayout);
 
 
@@ -2945,8 +2862,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 if (thumbsCount > 0 && messageNameString != null) {
                     messageWidth += dp(5);
                 }
-                boolean singleLine = messageNameString != null || (homeKind != 0 && isForumCell() && buttonLayout != null);
-                messageLayout = StaticLayoutEx.createStaticLayout(messageStringFinal, currentMessagePaint, messageWidth, align, 1.0f, dp(1), false, TextUtils.TruncateAt.END, messageWidth, singleLine ? 1 : 2);
+                messageLayout = StaticLayoutEx.createStaticLayout(messageStringFinal, currentMessagePaint, messageWidth, align, 1.0f, dp(1), false, TextUtils.TruncateAt.END, messageWidth, messageNameString != null ? 1 : 2);
             } else {
                 if (thumbsCount > 0) {
                     messageWidth += dp((thumbsCount * (thumbSize + 2) - 2) + 5);
@@ -2962,11 +2878,6 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         } catch (Exception e) {
             messageLayout = null;
             FileLog.e(e);
-        }
-        if (homeKind != 0 && isForumCell() && messageLayout != null && buttonLayout != null) {
-            int topicTop = messageTop - (hasTags() ? dp(10) : 0);
-            buttonTop = HomeLayout.forumPreviewTop(buttonTop, topicTop, messageLayout.getHeight(), dp(4));
-            for (int i = 0; i < thumbsCount; i++) thumbImage[i].setImageY(buttonTop);
         }
         animatedEmojiStack = AnimatedEmojiSpan.update(AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, this, animatedEmojiStack, messageLayout);
 
@@ -3142,6 +3053,22 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 statusDrawableLeft = (int) (typingLeft + x1);
             } else {
                 statusDrawableLeft = (int) (typingLeft + x2 + dp(3));
+            }
+        }
+        if (regularChatRow()) {
+            int shift = dp(5);
+            nameLockTop += shift;
+            timeTop += shift;
+            checkDrawTop += shift;
+            errorTop += shift;
+            pinTop += shift;
+            countTop += shift;
+            messageNameTop += shift;
+            messageTop += shift;
+            buttonTop += shift;
+            storyParams.originalAvatarRect.offset(0, dp(7));
+            for (int i = 0; i < thumbsCount; i++) {
+                thumbImage[i].setImageY(thumbImage[i].getImageY() + shift);
             }
         }
         updateThumbsPosition();
@@ -4279,7 +4206,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 Theme.dialogs_lockDrawable.draw(canvas);
             }
 
-            int nameTop = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 10 : 14);
+            int nameTop = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 10 : 14) + rowTextOffset();
             if ((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) {
                 nameTop -= dp(isForumCell() ? 8 : 9);
             }
@@ -4305,7 +4232,6 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     Theme.dialogs_namePaint[paintIndex].setColor(Theme.dialogs_namePaint[paintIndex].linkColor = Theme.getColor(Theme.key_chats_name, resourcesProvider));
                 }
                 canvas.save();
-                if (homeKind != 0) homeName.setColor(homeName.linkColor = Theme.dialogs_namePaint[paintIndex].getColor());
                 canvas.translate(nameLeft + nameLayoutTranslateX, nameTop);
                 nameLayout.draw(canvas);
                 AnimatedEmojiSpan.drawAnimatedEmojis(canvas, nameLayout, animatedEmojiStackName, -.075f, null, 0, 0, 0, 1f, getAdaptiveEmojiColorFilter(0, nameLayout.getPaint().getColor()));
@@ -4410,7 +4336,6 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     Theme.dialogs_messagePaint[paintIndex].setColor(Theme.dialogs_messagePaint[paintIndex].linkColor = Theme.getColor(Theme.key_chats_message, resourcesProvider));
                 }
                 float top;
-                if (homeKind != 0 && previewSource != null) homePreview.setColor(homePreview.linkColor = previewSource.getColor());
                 float typingAnimationOffset = dp(14);
                 if (updateHelper.typingOutToTop) {
                     top = messageTop - typingAnimationOffset * updateHelper.typingProgres;
@@ -4596,7 +4521,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
 
             if (drawBotVerified) {
-                int y = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 12.5f : 15.5f);
+                int y = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 12.5f : 15.5f) + rowTextOffset();
                 if ((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) {
                     y -= dp(9);
                 }
@@ -4630,7 +4555,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 }
                 int muteAnchor = drawPremium || drawScam == DRAW_SCAM_SPAM ? nameMutedIconLeft : nameMuteLeft;
                 float muteX = muteAnchor - dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 0 : 1);
-                float muteY = dp(SharedConfig.useThreeLinesLayout ? 13.5f : 17.5f);
+                float muteY = dp(SharedConfig.useThreeLinesLayout ? 13.5f : 17.5f) + rowTextOffset();
                 if ((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) {
                     muteY -= dp(isForumCell() ? 8 : 9);
                 }
@@ -4669,7 +4594,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
             }
             if (drawVerified) {
-                float y = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 13.5f : 16.5f);
+                float y = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 13.5f : 16.5f) + rowTextOffset();
                 if ((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) {
                     y -= dp(9);
                 }
@@ -4678,7 +4603,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 Theme.dialogs_verifiedDrawable.draw(canvas);
                 Theme.dialogs_verifiedCheckDrawable.draw(canvas);
             } else if (drawPremium) {
-                int y = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 12.5f : 15.5f);
+                int y = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 12.5f : 15.5f) + rowTextOffset();
                 if ((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) {
                     y -= dp(9);
                 }
@@ -4699,11 +4624,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     emojiStatus.setColor(Theme.getColor(Theme.key_chats_verifiedBackground, resourcesProvider));
                 } else {
                     Drawable premiumDrawable = PremiumGradient.getInstance().premiumStarDrawableMini;
-                    setDrawableBounds(premiumDrawable, nameMuteLeft - dp(1), dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 12.5f : 15.5f));
+                    setDrawableBounds(premiumDrawable, nameMuteLeft - dp(1), dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 12.5f : 15.5f) + rowTextOffset());
                     premiumDrawable.draw(canvas);
                 }
             } else if (drawScam != 0) {
-                int y = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 12 : 15);
+                int y = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 12 : 15) + rowTextOffset();
                 if ((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) {
                     y -= dp(9);
                 }
@@ -5713,7 +5638,6 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     public void onPopulateAccessibilityEvent(AccessibilityEvent event) {
         super.onPopulateAccessibilityEvent(event);
         StringBuilder sb = new StringBuilder();
-        if (homeHeading != null) sb.append(homeHeading).append(". ");
         if (titleOverride != null) {
             sb.append(titleOverride);
             sb.append(". ");

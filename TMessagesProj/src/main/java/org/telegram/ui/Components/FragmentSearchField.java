@@ -184,36 +184,6 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     }
 
     private Drawable bg;
-    private boolean homeStyle;
-
-    public void setHomeStyle() {
-        homeStyle = true;
-        editText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        setPadding(getPaddingLeft(), 0, getPaddingRight(), 0);
-        int target = getResources().getDimensionPixelSize(R.dimen.vgram_search_target);
-        LayoutParams close = (LayoutParams) closeIcon.getLayoutParams();
-        close.width = close.height = target;
-        close.leftMargin = close.rightMargin = 0;
-        LayoutParams icons = (LayoutParams) additionalIconsLayout.getLayoutParams();
-        icons.leftMargin = icons.rightMargin = target;
-        closeIcon.bringToFront();
-        closeIcon.setFocusable(true);
-        closeIcon.setAccessibilityDelegate(new View.AccessibilityDelegate() {
-            @Override
-            public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
-                super.onInitializeAccessibilityNodeInfo(host, info);
-                int action = hasRemovableFilters() ? R.string.VgramClearFilters
-                        : isSearchSelectionActive() ? R.string.VgramEndSelection : R.string.VgramCloseSearch;
-                info.setClassName(android.widget.ImageButton.class.getName());
-                info.setContentDescription(LocaleController.getString(action));
-            }
-        });
-        updateColors();
-    }
-
-    protected boolean isSearchSelectionActive() {
-        return false;
-    }
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
@@ -221,9 +191,9 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         if (bg != null) {
             bg.setBounds(
                 getPaddingLeft(),
-                homeStyle ? dp(4) : getPaddingTop(),
+                getPaddingTop(),
                 getWidth() - getPaddingRight(),
-                getHeight() - (homeStyle ? dp(4) : getPaddingBottom())
+                getHeight() - getPaddingBottom()
             );
             bg.draw(canvas);
         }
@@ -246,7 +216,6 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     }
 
     public void setBlurredBackgroundVisibility(float visibility) {
-        if (homeStyle) return;
         final int alpha = (int) (255 * visibility);
         boolean changed = false;
         if (blurredBackgroundDrawable != null) {
@@ -306,13 +275,13 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     @Override
     public void updateColors() {
         final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-        bg = homeStyle ? Theme.createRoundRectDrawable(dp(14), getThemedColor(Theme.key_windowBackgroundWhite)) : isSectionBackground ?
+        bg = isSectionBackground ?
             Theme.createRoundRectDrawableShadowed(dp(20), getThemedColor(Theme.key_windowBackgroundWhite)) :
             Theme.createRoundRectDrawable(dp(20), isWhiteBackground ? getThemedColor(Theme.key_windowBackgroundWhite) : getThemedColor(Theme.key_windowBackgroundWhiteBlackText, isDark ? 0.07f : 0.05f));
         searchIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
         closeIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
         closeIcon.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));
-        editText.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, homeStyle ? 0.72f : 0.5f));
+        editText.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.5f));
         editText.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         editText.setCursorColor(getThemedColor(Theme.key_groupcreate_cursor));
         if (blurredBackgroundDrawable != null) {

@@ -250,7 +250,6 @@ import org.telegram.ui.Components.RLottieDrawable;
 import org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble;
 import org.telegram.ui.Components.RecyclerAnimationScrollHelper;
 import org.telegram.ui.Components.RecyclerItemsEnterAnimator;
-import org.telegram.ui.Components.RadialProgressView;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SearchViewPager;
 import org.telegram.ui.Components.ShareTopView;
@@ -292,7 +291,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private static final boolean TMP_DISABLE_TOPICS_TWO_COLUMNS = false;
 
-    public static final int MAIN_TABS_HEIGHT = 56;
+    public static final int MAIN_TABS_HEIGHT = com.vgram.app.ui.HomeLayout.BAR_HEIGHT;
     public static final int MAIN_TABS_MARGIN = 8;
     public static final int MAIN_TABS_HEIGHT_WITH_MARGINS = MAIN_TABS_HEIGHT + MAIN_TABS_MARGIN * 2;
     public static final int FILTER_TABS_HEIGHT = 36;
@@ -407,14 +406,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 for (int i = 0; i < listView.getChildCount(); i++) {
                     int childPosition = listView.getChildAdapterPosition(listView.getChildAt(i));
                     View child = listView.getChildAt(i);
-                    if (childPosition != RecyclerListView.NO_POSITION && child != null && rowTop(child) < top) {
+                    if (childPosition != RecyclerListView.NO_POSITION && child != null && child.getTop() < top) {
                         view = child;
                         position = childPosition;
-                        top = rowTop(child);
+                        top = child.getTop();
                     }
                 }
                 if (view != null) {
-                    float offset = top - listView.getPaddingTop();
+                    float offset = view.getTop() - listView.getPaddingTop();
                     if (!hasStories) {
                         //  offset += tabsTranslation;
                     } else {
@@ -509,9 +508,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean downloadsItemVisible;
     public ActionBarMenuItem searchItem;
     private ActionBarMenuItem optionsItem;
-    private ActionBarMenuItem composeItem;
-    private RadialProgressView composeProgress;
-    private boolean importingContacts;
     private ActionBarMenuItem speedItem;
     public static boolean switchingTheme;
     private ActionBarMenuItem doneItem;
@@ -982,7 +978,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (holder != null) {
                     // getTop, not getY: while rows above are animated away the first row carries a translation,
                     // and the header must follow its final place (it expanded over a still scrolled list)
-                    float visiblePartAfterScroll = recyclerView.getPaddingTop() - rowTop(holder.itemView);
+                    float visiblePartAfterScroll = recyclerView.getPaddingTop() - holder.itemView.getTop();
                     if (visiblePartAfterScroll >= 0) {
                         int maxScrollYOffset = getMaxScrollYOffset();
                         float newTranslation = -visiblePartAfterScroll;
@@ -1612,11 +1608,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         return -lerp(dp(4), dp(SEARCH_FIELD_HEIGHT), animatorSearchVisible.getFloatValue());
     }
 
-    private boolean isMiuixHome() {
-        return org.telegram.messenger.BuildConfig.MIUIX_UI && hasMainTabs && !onlySelect && !inPreviewMode
-                && folderId == 0 && communityId == 0 && initialDialogsType == DIALOGS_TYPE_DEFAULT && isMainDialogList();
-    }
-
     private void updateStoriesViewAlpha(float alpha) {
         final float factorSearch = Utilities.clamp(searchAnimationProgress * 2, 1f, 0f);
         dialogStoriesCell.setAlpha((1f - progressToActionMode) * alpha * progressToDialogStoriesCell * (1f - factorSearch));
@@ -1640,9 +1631,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     containersAlpha = 1f - progressToDialogStoriesCell;
                 } else {
                     containersAlpha = (1f - pHalf);
-                }
-                if (isMiuixHome() && hasStories) {
-                    containersAlpha = com.vgram.app.ui.HomeLayout.storiesHeaderAlpha(p, dialogStoriesCell.K, dialogStoriesCell.getCollapsedProgress());
                 }
             }
             actionBar.setTranslationY(0);
@@ -1692,12 +1680,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     public static float viewOffset = 0.0f;
 
-    private static int rowTop(View view) {
-        return view.getTop() - (view instanceof DialogCell ? ((ViewGroup.MarginLayoutParams) view.getLayoutParams()).topMargin : 0);
-    }
-
     public class DialogsRecyclerView extends BlurredRecyclerView implements StoriesListPlaceProvider.ClippedView {
-        private final Paint headingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         public boolean updateDialogsOnNextDraw;
         private boolean firstLayout = true;
@@ -1883,7 +1866,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     canvas.translate(view.getX(), view.getY());
                     if (dialogCell != null) {
                         dialogCell.rightFragmentOffset = -scrollOffset;
-                        dialogCell.drawHomeHeading(canvas, headingPaint, 0, dialogCell.collapseOffset + scrollOffset * rightFragmentOpenedProgress);
                     } else {
                         canvas.saveLayerAlpha(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight(), (int) (255 * (1f - rightFragmentOpenedProgress)), Canvas.ALL_SAVE_FLAG);
                     }
@@ -1964,7 +1946,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         } else {
                             canvas.translate(view.getX(), maxBottom + view.getTop() - maxUndrawTop);
                         }
-                        dialogCell.drawHomeHeading(canvas, headingPaint, 0, 0);
                         view.draw(canvas);
 
                         canvas.restoreToCount(restoreCount);
@@ -2026,9 +2007,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public boolean drawChild(Canvas canvas, View child, long drawingTime) {
-            if (child instanceof DialogCell) {
-                ((DialogCell) child).drawHomeHeading(canvas, headingPaint, child.getLeft(), child.getY());
-            }
             if (drawMovingViewsOverlayed() && child instanceof DialogCell && ((DialogCell) child).isMoving()) {
                 return true;
             }
@@ -2059,7 +2037,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     holder = parentPage.listView.findViewHolderForLayoutPosition(pos);
                 }
                 if (holder != null) {
-                    int top = rowTop(holder.itemView);
+                    int top = holder.itemView.getTop();
                     if (parentPage.dialogsType == DIALOGS_TYPE_DEFAULT && hasHiddenArchive() && parentPage.archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN) {
                         pos = Math.max(1, pos);
                     }
@@ -2373,7 +2351,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (anchorView != null) {
                         DialogsAdapter adapter = (DialogsAdapter) animationSupportListView.getAdapter();
                         int p = adapter.findDialogPosition(anchorView.getDialogId());
-                        int offset = (int) (rowTop(anchorView) - anchorListView.getPaddingTop() + scrollOffset);
+                        int offset = (int) (anchorView.getTop() - anchorListView.getPaddingTop() + scrollOffset);
                         if (p >= 0) {
                             boolean hasArchive = parentPage.dialogsType == DIALOGS_TYPE_DEFAULT && parentPage.archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN && hasHiddenArchive();
                             int fixedOffset = adapter.fixScrollGap(this, p, offset, hasArchive, hasStories, canShowFilterTabsView, opened);
@@ -2384,7 +2362,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                // if (!backward) {
                     DialogsAdapter adapter = (DialogsAdapter) getAdapter();
                     int p = adapter.findDialogPosition(anchorView.getDialogId());
-                    int offset = (int) (rowTop(anchorView) - anchorListView.getPaddingTop());
+                    int offset = (int) (anchorView.getTop() - anchorListView.getPaddingTop());
                     if (backward) {
                         offset -= (int) scrollYOffset;
                     }
@@ -3227,11 +3205,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         fragmentSearchField = new FragmentSearchField(context, resourceProvider) {
             @Override
-            protected boolean isSearchSelectionActive() {
-                return searchViewPager != null && searchViewPager.actionModeShowing();
-            }
-
-            @Override
             public boolean dispatchTouchEvent(MotionEvent ev) {
                 if (ev.getAction() == MotionEvent.ACTION_DOWN && getAlpha() < 0.25f) {
                     return false;
@@ -3390,8 +3363,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         });
         fragmentSearchFieldWatcher.setDoNotCloseAfterFieldEmpty();
 
-        composeItem = null;
-        composeProgress = null;
         if (initialDialogsType == DIALOGS_TYPE_DEFAULT) {
             optionsItem = menu.addItem(4, R.drawable.ic_ab_other);
             optionsItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
@@ -3404,12 +3375,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 showItemOptions();
                 return true;
             });
-            if (isMiuixHome()) {
-                composeItem = menu.addItem(5, R.drawable.msg_edit);
-                composeItem.setContentDescription(getString(R.string.NewMessageTitle));
-                composeItem.setOnClickListener(v -> onComposeClick());
-                setContactsImportProgress(importingContacts);
-            }
         }
 
         searchItem.setSearchFieldHint(getString(R.string.Search));
@@ -3480,16 +3445,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
                 SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.AppName));
                 ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                if (isMiuixHome()) {
-                    String chats = getString(R.string.MainTabsChats);
-                    actionBar.setTitle(chats, statusDrawable);
-                    actionBar.setMiuixTitle(chats, () -> searching || searchAnimationProgress != 0
-                            || inPreviewMode || progressToActionMode != 0 || getRightSlidingProgress() != 0
-                            || statusDrawable == null || statusDrawable.getDrawable() != null);
-                    actionBar.setMiuixExpansion(com.vgram.app.ui.HomeLayout.expansion(Math.round(scrollYOffset), dp(SEARCH_FIELD_HEIGHT)));
-                } else {
-                    actionBar.setTitle(ssb, statusDrawable);
-                }
+                actionBar.setTitle(ssb, statusDrawable);
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
             }
             if (folderId == 0) {
@@ -4042,9 +3998,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             viewPage.addView(viewPage.progressView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
 
             viewPage.listView = new DialogsRecyclerView(context, viewPage);
-            if (isMiuixHome()) {
-                ThemeBind.backgroundColor(viewPage.listView, Theme.key_windowBackgroundGray, getResourceProvider());
-            }
             glassEngine.addScrolledView(viewPage.listView);
             viewPage.scroller = new RecyclerListViewScroller(viewPage.listView);
             viewPage.listView.setAllowStopHeaveOperations(true);
@@ -4189,7 +4142,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 for (int i = hasHiddenArchive ? 1 : 0; i < currentPosition; i++) {
                                     viewsH += viewPage.dialogsAdapter.getItemHeight(i);
                                 }
-                                int canScrollDy = -(rowTop(view) - pTop) + viewsH;
+                                int canScrollDy = -(view.getTop() - pTop) + viewsH;
                                 if (!rightSlidingDialogContainer.hasFragment() && !(actionBar != null && actionBar.isActionModeShowed())) {
                                     canScrollDy -= dp(SEARCH_FIELD_HEIGHT);
                                 }
@@ -4715,10 +4668,29 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         contentView.addView(floatingButtonStories, FragmentFloatingButton.createSubButtonLayoutParams());
 
         floatingButton3 = new FragmentFloatingButton(context, resourceProvider);
-        if (!isMiuixHome()) {
-            contentView.addView(floatingButton3, FragmentFloatingButton.createDefaultLayoutParams());
-            floatingButton3.setOnClickListener(v -> onComposeClick());
-        }
+        contentView.addView(floatingButton3, FragmentFloatingButton.createDefaultLayoutParams());
+        floatingButton3.setOnClickListener(v -> {
+            if (parentLayout != null && parentLayout.isInPreviewMode()) {
+                finishPreviewFragment();
+                return;
+            }
+            if (initialDialogsType == DIALOGS_TYPE_WIDGET) {
+                if (delegate == null || selectedDialogs.isEmpty()) {
+                    return;
+                }
+                ArrayList<MessagesStorage.TopicKey> topicKeys = new ArrayList<>();
+                for (int i = 0; i < selectedDialogs.size(); i++) {
+                    topicKeys.add(MessagesStorage.TopicKey.of(selectedDialogs.get(i), 0));
+                }
+                delegate.didSelectDialogs(DialogsActivity.this, topicKeys, null, false, notify, scheduleDate, scheduleRepeatPeriod, null);
+            } else {
+                if (MessagesController.getInstance(currentAccount).isFrozen()) {
+                    AccountFrozenAlert.show(currentAccount);
+                    return;
+                }
+                openWriteContacts();
+            }
+        });
 
         if (!isArchive() && initialDialogsType == DIALOGS_TYPE_DEFAULT) {
             if (MessagesController.getInstance(currentAccount).getMainSettings().getBoolean("storyhint", true)) {
@@ -5105,15 +5077,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         if (filterTabsView != null) {
-            if (isMiuixHome()) {
-                filterTabsView.setHomeStyle();
-            } else {
-                BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(filterTabsView, BlurredBackgroundProviderImpl.topPanelTabs(resourceProvider));
-                filterTabsViewBackground.setRadius(dp(18));
-                filterTabsViewBackground.setPadding(dp(6.666f));
-                filterTabsView.setBlurredBackground(filterTabsViewBackground);
-                filterTabsView.setPadding(0, dp(7), 0, dp(7));
-            }
+            BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(filterTabsView, BlurredBackgroundProviderImpl.topPanelTabs(resourceProvider));
+            filterTabsViewBackground.setRadius(dp(18));
+            filterTabsViewBackground.setPadding(dp(6.666f));
+            filterTabsView.setPadding(0, dp(7), 0, dp(7));
+            filterTabsView.setBlurredBackground(filterTabsViewBackground);
             filterTabsView.setOnUnreadOnlyBannerListeners(() -> {
                 getMessagesController().setFilterUnreadOnly(getUnreadOnlyBannerFilter(), false);
             }, () -> {
@@ -5131,11 +5099,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         if (fragmentSearchField != null) {
-            if (isMiuixHome()) {
-                fragmentSearchField.setHomeStyle();
-            } else {
-                fragmentSearchField.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(fragmentSearchField, BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
-            }
+            fragmentSearchField.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(fragmentSearchField, BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
         }
 
         dialogStoriesCell = new DialogStoriesCell(context, this, currentAccount, isArchive() ? DialogStoriesCell.TYPE_ARCHIVE : DialogStoriesCell.TYPE_DIALOGS) {
@@ -5313,8 +5277,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             contentView.addView(animatedStatusView, LayoutHelper.createFrame(20, 20, Gravity.LEFT | Gravity.TOP));
         }
         if (fragmentSearchField != null) {
-            int margin = isMiuixHome() ? 8 : 7;
-            contentView.addView(fragmentSearchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP, margin, -2, margin, 0));
+            contentView.addView(fragmentSearchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP, 7, -2, 7, 0));
         }
 
 
@@ -5323,7 +5286,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         undoView[1] = null;
 
         if (hasMainTabs) {
-            actionBar.getTitlesContainer().setTranslationX(isMiuixHome() ? 0 : dp(4));
+            actionBar.getTitlesContainer().setTranslationX(dp(4));
             ThemeBind.actionBarTitleColor(actionBar, Theme.key_telegram_color_dialogsLogo, getResourceProvider());
         }
 
@@ -5472,7 +5435,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     invalidateScrollY = false;
                     int firstItemPosition = hasHiddenArchive() && transitionPage.dialogsType == DIALOGS_TYPE_DEFAULT ? 1 : 0;
                     RecyclerView.ViewHolder holder = transitionPage.listView.findViewHolderForLayoutPosition(firstItemPosition);
-                    boolean atTop = holder != null && rowTop(holder.itemView) >= transitionPage.listView.getPaddingTop();
+                    boolean atTop = holder != null && holder.itemView.getTop() >= transitionPage.listView.getPaddingTop();
                     DialogsActivity.this.setScrollY(atTop ? 0 : -getMaxScrollYOffset());
                 }
 
@@ -8901,7 +8864,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final boolean isVisible = !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden);
 
         if (floatingButton3 != null) {
-            floatingButton3.setButtonVisible(isVisible && composeItem == null, animated);
+            floatingButton3.setButtonVisible(isVisible, animated);
         }
         if (floatingButtonStories != null) {
             floatingButtonStories.setButtonVisible(isVisible, animated);
@@ -8917,10 +8880,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             floatingButton3.setTranslationY(baseTranslationY);
         }
         if (floatingButtonStories != null) {
-            final float storiesY = composeItem == null ? baseTranslationY - dp(52) : baseTranslationY;
-            floatingButtonStories.setTranslationY(storiesY);
+            floatingButtonStories.setTranslationY(baseTranslationY - dp(52));
             if (storyHint != null) {
-                storyHint.setTranslationY(storiesY);
+                storyHint.setTranslationY(baseTranslationY - dp(52));
             }
         }
     }
@@ -8982,9 +8944,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         scrollYOffset = value;
-        if (isMiuixHome() && actionBar != null) {
-            actionBar.setMiuixExpansion(com.vgram.app.ui.HomeLayout.expansion(Math.round(value), dp(SEARCH_FIELD_HEIGHT)));
-        }
         if (topBulletin != null) {
             topBulletin.updatePosition();
         }
@@ -10824,10 +10783,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else if (id == NotificationCenter.encryptedChatUpdated) {
             updateVisibleRows(0);
         } else if (id == NotificationCenter.contactsDidLoad) {
-            boolean wasVisible = importingContacts;
-            setContactsImportProgress(false);
             if (viewPages == null || dialogsListFrozen) {
                 return;
+            }
+            boolean wasVisible = false;
+            if (floatingButton3 != null) {
+                wasVisible = floatingButton3.getProgressVisible();
+                floatingButton3.setProgressVisible(false, true);
             }
             for (ViewPage page : viewPages) {
                 page.dialogsAdapter.setForceUpdatingContacts(false);
@@ -10965,7 +10927,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             updateDialogsHint();
             checkEmailConfig();
         } else if (id == NotificationCenter.forceImportContactsStart) {
-            setContactsImportProgress(true);
+            if (floatingButton3 != null) {
+                floatingButton3.setProgressVisible(true, true);
+            }
             if (viewPages != null) {
                 for (ViewPage page : viewPages) {
                     page.dialogsAdapter.setForceShowEmptyCell(false);
@@ -13448,40 +13412,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }, 0);
     }
 
-    private void setContactsImportProgress(boolean visible) {
-        importingContacts = visible;
-        if (composeItem != null) {
-            if (visible && composeProgress == null) {
-                composeProgress = new RadialProgressView(composeItem.getContext(), getResourceProvider());
-                composeProgress.setSize(dp(18));
-                composeProgress.setStrokeWidth(2);
-                composeProgress.setProgressColorKey(Theme.key_actionBarDefaultIcon);
-                composeItem.addView(composeProgress, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
-            }
-            composeItem.getIconView().setVisibility(visible ? View.INVISIBLE : View.VISIBLE);
-            if (composeProgress != null) composeProgress.setVisibility(visible ? View.VISIBLE : View.GONE);
-        } else if (floatingButton3 != null) {
-            floatingButton3.setProgressVisible(visible, true);
-        }
-    }
-
-    private void onComposeClick() {
-        if (parentLayout != null && parentLayout.isInPreviewMode()) {
-            finishPreviewFragment();
-        } else if (initialDialogsType == DIALOGS_TYPE_WIDGET) {
-            if (delegate == null || selectedDialogs.isEmpty()) return;
-            ArrayList<MessagesStorage.TopicKey> topicKeys = new ArrayList<>();
-            for (int i = 0; i < selectedDialogs.size(); i++) {
-                topicKeys.add(MessagesStorage.TopicKey.of(selectedDialogs.get(i), 0));
-            }
-            delegate.didSelectDialogs(this, topicKeys, null, false, notify, scheduleDate, scheduleRepeatPeriod, null);
-        } else if (getMessagesController().isFrozen()) {
-            AccountFrozenAlert.show(currentAccount);
-        } else {
-            openWriteContacts();
-        }
-    }
-
     private void openWriteContacts() {
         Bundle args = new Bundle();
         args.putBoolean("destroyAfterSelect", true);
@@ -14095,7 +14025,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float factor = factor1 * factor2 * factor3;
         FragmentFloatingButton.setAnimatedVisibility(optionsItem, factor);
-        FragmentFloatingButton.setAnimatedVisibility(composeItem, factor * (1f - progressToActionMode));
     }
 
     private void checkUi_itemPasscodeVisibility() {
@@ -14232,7 +14161,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onParentScrollToTop() {
-        scrollToTop(true, true);
+        if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && !filterTabsView.isFirstTabSelected()) {
+            if (!tabsAnimationInProgress && !filterTabsView.isAnimatingIndicator() && !startedTracking) {
+                filterTabsView.selectFirstTab();
+            }
+            return;
+        }
+        scrollToTop(org.telegram.ui.Components.blur3.IosGlass.motionAllowed(), true);
     }
 
     private void switchTheme(Theme.ThemeInfo themeInfo, boolean toDark) {
