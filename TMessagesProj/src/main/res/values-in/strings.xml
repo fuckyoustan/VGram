@@ -1,8 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="VgramNavigation">Gaya navigasi</string>
-    <string name="VgramFixed">Tetap</string>
-    <string name="VgramFloating">Mengambang</string>
+    <string name="VgramGlass">Liquid Glass</string>
+    <string name="VgramGlassAngle">Sudut refraksi</string>
+    <string name="VgramGlassIntensity">Kekuatan refraksi</string>
+    <string name="VgramGlassTint">Pekat warna kaca</string>
+    <string name="VgramGlassBlur">Kekuatan buram</string>
+    <string name="VgramGlassTransparency">Transparansi bilah tab</string>
+    <string name="VgramGlassGlare">Pantulan cahaya</string>
+    <string name="VgramGlassModes">Mati|Normal|Padat</string>
+    <string name="VgramGlassMenuBlur">Buramkan latar menu pesan</string>
+    <string name="VgramGlassReset">Atur ulang efek kaca</string>
     <string name="VgramPinned">Disematkan</string>
     <string name="VgramRecent">Terbaru</string>
     <string name="VgramCloseSearch">Tutup pencarian</string>

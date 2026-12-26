@@ -680,6 +680,10 @@ public class GlassEngine {
     }
 
     /** Changes with the glass settings (LiteMode reports its changes here): a cheap check for drawables drawn by hand. */
+    public static void invalidateGlassEffects() {
+        glassSettingsGenerationId++;
+    }
+
     public static int getGlassSettingsGenerationId() {
         return glassSettingsGenerationId;
     }

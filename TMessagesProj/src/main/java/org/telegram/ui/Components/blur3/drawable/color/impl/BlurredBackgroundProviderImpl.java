@@ -24,7 +24,8 @@ public class BlurredBackgroundProviderImpl {
                 final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f;
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                 final int colorTarget = Theme.getColor(Theme.key_glass_targetMainTabs, r);
-                return solveSrcColor(colorBg, colorTarget, alpha);
+                int transparency = org.telegram.ui.Components.blur3.IosGlass.current().getTabTransparency();
+                return Theme.multAlpha(solveSrcColor(colorBg, colorTarget, alpha), 1f - transparency / 100f);
             })
             .setStrokeColorTop(0x11000000, 0x06FFFFFF)
             .setStrokeColorBottom(0x20000000, 0x11FFFFFF)

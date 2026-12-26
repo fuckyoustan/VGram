@@ -410,6 +410,7 @@ public class GlassCaptureSourceCanvas {
         private final RectF paddedPosition = new RectF();
 
         private float glassRadius;
+        private int blurPercent;
         private float frostedGlassRadius;
 
         private int glassOffsetX, glassOffsetY;
@@ -420,20 +421,23 @@ public class GlassCaptureSourceCanvas {
                 int frostedGlassDownsample,
                 int normalizationDownsample
         ) {
-            if (this.glassDownsample != glassDownsample) {
+            int percent = org.telegram.ui.Components.blur3.IosGlass.current().getBlur();
+            boolean changed = percent != blurPercent;
+            blurPercent = percent;
+            if (changed || this.glassDownsample != glassDownsample) {
                 this.glassDownsample = glassDownsample;
-                glassRadius = blurRadiusForDownsample(dpf2(7), glassDownsample);
-                renderNode.setRenderEffect(RenderEffect.createBlurEffect(
-                        glassRadius, glassRadius, Shader.TileMode.CLAMP));
+                glassRadius = blurRadiusForDownsample(dpf2(7) * percent / 100f, glassDownsample);
+                renderNode.setRenderEffect(glassRadius > 0 ? RenderEffect.createBlurEffect(
+                        glassRadius, glassRadius, Shader.TileMode.CLAMP) : null);
             }
-            if (this.frostedGlassDownsample != frostedGlassDownsample) {
+            if (changed || this.frostedGlassDownsample != frostedGlassDownsample) {
                 this.frostedGlassDownsample = frostedGlassDownsample;
                 frostedGlassRadius = blurRadiusForDownsample(
-                        dpf2(36), frostedGlassDownsample);
-                renderNodeGlassFrosted.setRenderEffect(RenderEffect.createBlurEffect(
-                        frostedGlassRadius, frostedGlassRadius, Shader.TileMode.CLAMP));
-                renderNodeFrostedFiltered.setRenderEffect(RenderEffect.createBlurEffect(
-                        frostedGlassRadius, frostedGlassRadius, Shader.TileMode.CLAMP));
+                        dpf2(36) * percent / 100f, frostedGlassDownsample);
+                RenderEffect effect = frostedGlassRadius > 0 ? RenderEffect.createBlurEffect(
+                        frostedGlassRadius, frostedGlassRadius, Shader.TileMode.CLAMP) : null;
+                renderNodeGlassFrosted.setRenderEffect(effect);
+                renderNodeFrostedFiltered.setRenderEffect(effect);
             }
             this.normalizationDownsample = normalizationDownsample;
         }
@@ -464,6 +468,7 @@ public class GlassCaptureSourceCanvas {
         }
 
         public void capture(IBlur3Capture capture, boolean frostedFiltered, int rootWidth, int rootHeight) {
+            setDownsamples(glassDownsample, frostedGlassDownsample, normalizationDownsample);
             final int padding = blurPadding(glassRadius, glassDownsample)
                     + blurPadding(frostedGlassRadius, frostedGlassDownsample)
                     + normalizationDownsample / 2 + 1;

@@ -1,5 +1,7 @@
 package org.telegram.ui.Components.blur3.drawable;
 
+import org.telegram.ui.Components.blur3.IosGlass;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
@@ -325,6 +327,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
 
         backgroundColor = colorProvider.getBackgroundColor();
+        if (getGlassSettings().isBlurEnabled && glassSource != staticSource && android.graphics.Color.alpha(backgroundColor) < 255) {
+            backgroundColor = org.telegram.ui.ActionBar.Theme.multAlpha(backgroundColor, .7f + .003f * IosGlass.current().getTint());
+        }
         shadowColor = colorProvider.getShadowColor();
         strokeColorTop = colorProvider.getStrokeColorTop();
         strokeColorBottom = colorProvider.getStrokeColorBottom();
@@ -389,7 +394,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             return rim;
         }
         if (rimFromColors == null) {
-            rimFromColors = evenRim
+            rimFromColors = evenRim || IosGlass.current().getGlare() == 2
                 ? GlassRim.evenOf(
                     boundProps.strokeWidthTop, strokeColorTop,
                     boundProps.strokeWidthBottom, strokeColorBottom,
@@ -828,7 +833,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             impl = directImpl(drawn);
         }
         impl.draw(canvas, drawn);
-        drawRim(canvas, getAlpha() / 255f);
+        if (IosGlass.current().getGlare() != 0) drawRim(canvas, getAlpha() / 255f);
     }
 
     private static GlassSource softwareSource(GlassSource source) {

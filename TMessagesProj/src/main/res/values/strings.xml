@@ -2,9 +2,16 @@
 <resources>
     <string name="AppName">VGram</string>
     <string name="AppNameBeta">VGram Beta</string>
-    <string name="VgramNavigation">Navigation style</string>
-    <string name="VgramFixed">Fixed</string>
-    <string name="VgramFloating">Floating</string>
+    <string name="VgramGlass">Liquid Glass</string>
+    <string name="VgramGlassAngle">Refraction angle</string>
+    <string name="VgramGlassIntensity">Refraction strength</string>
+    <string name="VgramGlassTint">Glass tint</string>
+    <string name="VgramGlassBlur">Blur strength</string>
+    <string name="VgramGlassTransparency">Tab bar transparency</string>
+    <string name="VgramGlassGlare">Reflection</string>
+    <string name="VgramGlassModes">Off|Normal|Solid</string>
+    <string name="VgramGlassMenuBlur">Blur behind message menus</string>
+    <string name="VgramGlassReset">Reset glass effects</string>
     <string name="VgramPinned">Pinned</string>
     <string name="VgramRecent">Recent</string>
     <string name="VgramCloseSearch">Close search</string>

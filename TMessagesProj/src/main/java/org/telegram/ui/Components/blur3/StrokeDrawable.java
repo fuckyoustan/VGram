@@ -58,15 +58,18 @@ public class StrokeDrawable extends Drawable {
 
         strokeColorTop = Theme.multAlpha(colorProvider.getStrokeColorTop(), alpha);
         strokeColorBottom = Theme.multAlpha(colorProvider.getStrokeColorBottom(), alpha);
-        rim = GlassRim.of(GlassRim.LIGHT_TOP, dpf2(1), strokeColorTop, dpf2(2 / 3f), strokeColorBottom, 0, 0);
+        glare = IosGlass.current().getGlare();
+        rim = glare == 2 ? GlassRim.evenOf(dpf2(1), strokeColorTop, dpf2(2 / 3f), strokeColorBottom, 0, 0)
+                : GlassRim.of(GlassRim.LIGHT_TOP, dpf2(1), strokeColorTop, dpf2(2 / 3f), strokeColorBottom, 0, 0);
     }
 
     public boolean nonRound;
+    private int glare;
     public float radius;
 
     @Override
     public void draw(@NonNull Canvas canvas) {
-        if (themeGeneration != org.telegram.ui.ActionBar.ThemeBind.generation()) {
+        if (themeGeneration != org.telegram.ui.ActionBar.ThemeBind.generation() || glare != IosGlass.current().getGlare()) {
             try {
                 updateColors();
             } catch (Exception e) {
@@ -86,7 +89,7 @@ public class StrokeDrawable extends Drawable {
         if (Color.alpha(paintFill.getColor()) > 0) {
             canvas.drawCircle(cx, cy, radius, paintFill);
         }
-        if (rim != null) {
+        if (rim != null && glare != 0) {
             Arrays.fill(radii, radius);
             rimRenderer.draw(canvas, rect.left, rect.top, rect.right, rect.bottom, radii, rim, 1f);
         }

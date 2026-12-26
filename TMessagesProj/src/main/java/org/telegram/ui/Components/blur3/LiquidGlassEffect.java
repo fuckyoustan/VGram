@@ -42,6 +42,7 @@ public class LiquidGlassEffect {
     private float radiusLeftBottom;
     private float thickness;
     private float intensity;
+    private float angle;
     private float index;
     private int foregroundColor;
 
@@ -91,6 +92,8 @@ public class LiquidGlassEffect {
         float nodeOffsetX, float nodeOffsetY,
         int downsample
     ) {
+        intensity *= IosGlass.current().getIntensity() / 75f;
+        float radians = (float) Math.toRadians(IosGlass.current().getAngle());
         if (radiusLeftTop + radiusLeftBottom > height) {
             float a = radiusLeftTop / (radiusLeftTop + radiusLeftBottom);
             radiusLeftTop = height * a;
@@ -111,7 +114,7 @@ public class LiquidGlassEffect {
             Math.abs(this.radiusRightBottom - radiusRightBottom) > 0.1f ||
             Math.abs(this.radiusLeftBottom - radiusLeftBottom) > 0.1f ||
             Math.abs(this.thickness - thickness) > 0.1f ||
-            Math.abs(this.intensity - intensity) > 0.1f ||
+            Math.abs(this.intensity - intensity) > 0.001f || this.angle != radians ||
             Math.abs(this.index - index) > 0.1f ||
             this.foregroundColor != foregroundColor ||
             arrowChanged
@@ -146,6 +149,7 @@ public class LiquidGlassEffect {
             shader.setFloatUniform("radius", radiusRightBottom * scale, radiusRightTop * scale, radiusLeftBottom * scale, radiusLeftTop * scale);
             shader.setFloatUniform("thickness", thickness * scale);
             shader.setFloatUniform("refract_intensity", this.intensity = intensity);
+            shader.setFloatUniform("refract_angle", this.angle = radians);
             shader.setFloatUniform("refract_index", this.index = index);
             shader.setFloatUniform("foreground_color_premultiplied", r, g, b, a);
             if (shader == arrowShader) {
