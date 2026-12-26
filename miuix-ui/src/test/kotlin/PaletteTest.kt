@@ -22,8 +22,9 @@ class PaletteTest {
 
     @Test fun contrast() {
         for (mode in listOf("day", "night")) {
-            val colors = File("../TMessagesProj/src/main/assets/miuix$mode.attheme")
-                .readLines().associate { it.substringBefore('=') to luminance(it.substringAfter('=')) }
+            val palette = File("../TMessagesProj/src/main/assets/miuix$mode.attheme")
+                .readLines().associate { it.substringBefore('=') to it.substringAfter('=') }
+            val colors = palette.mapValues { luminance(it.value) }.toMutableMap()
             fun check(background: String, vararg keys: String) {
                 for (key in keys) {
                     val a = colors.getValue(background)
@@ -43,7 +44,15 @@ class PaletteTest {
             for (dir in listOf("in", "out")) {
                 check("chat_${dir}Bubble", "chat_${dir}ReplyNameText", "chat_${dir}ReplyMessageText",
                     "chat_${dir}AudioDurationText", "chat_${dir}VoiceSeekbarFill")
-                check("chat_${dir}ReactionButtonBackground", "chat_${dir}ReactionButtonText")
+                val reaction = "chat_${dir}ReactionButtonBackground"
+                check(reaction, "chat_${dir}ReactionButtonTextSelected", "chat_${dir}ReactionButtonText")
+                val bubble = palette.getValue("chat_${dir}Bubble").drop(1).chunked(2)
+                val tint = palette.getValue(reaction).drop(1).chunked(2)
+                val alpha = (255 * 0.156f).toInt()
+                colors["reactionOverBubble"] = luminance(bubble.zip(tint).joinToString("") { (base, overlay) ->
+                    ((base.toInt(16) * (255 - alpha) + overlay.toInt(16) * alpha) / 255).toString(16).padStart(2, '0')
+                })
+                check("reactionOverBubble", "chat_${dir}ReactionButtonText")
                 check("chat_${dir}Bubble", "chat_messageText" + dir.replaceFirstChar { it.uppercaseChar() }, "chat_${dir}TimeText")
             }
         }

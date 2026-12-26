@@ -12,6 +12,7 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
@@ -184,10 +185,10 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
                 holder.button.setTranslationY(dp(80) * (1f - visibility) - totalHeight);
             }
 
-            final int height = dp(44);
-            final int gap = dp(10 + 10 * counterVisibility);
-
-            totalHeight += (height + gap) * visibility;
+            final int step = BuildConfig.MIUIX_UI
+                    ? holder.button.getLayoutParams().height + dp(4 * counterVisibility)
+                    : dp(44) + dp(10 + 10 * counterVisibility);
+            totalHeight += step * visibility;
         }
     }
 

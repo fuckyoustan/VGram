@@ -104,6 +104,8 @@ import androidx.core.math.MathUtils;
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.BuildConfig;
+import com.vgram.app.ui.ConversationLayout;
 import org.telegram.messenger.AppGlobalConfig;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BotForumHelper;
@@ -10270,6 +10272,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     rad = dp(SharedConfig.bubbleRadius - 2);
                 } else {
                     rad = dp(SharedConfig.bubbleRadius);
+                }
+                if (BuildConfig.MIUIX_UI) {
+                    rad = ConversationLayout.radius(rad, totalHeight);
                 }
                 int nearRad = Math.min(dp(3), rad);
                 tl = tr = bl = br = rad;
