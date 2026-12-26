@@ -51,6 +51,18 @@ Job `verify` di [GitHub Actions](../.github/workflows/apk.yml) menguji prioritas
 
 Permukaan netral membedakan daftar dan percakapan. Biru menandai tindakan utama dan pesan belum dibaca. Judul Miuix mengikuti skala teks sistem; jarak avatar dan teks memisahkan pengirim dari pratinjau. Baris Telegram mempertahankan posisi gestur dan daur ulang. Gelembung membedakan arah pesan lewat posisi dan warna. Transisi mengikuti kontrol Telegram yang sudah ada.
 
+### Matriks layar percakapan Miuix
+
+Belum diuji di perangkat. Catat model, versi Android, versi Beta dan hasil tiap baris. Ulangi dalam tema siang dan malam.
+
+| Kondisi | Tindakan dan hasil yang diperiksa |
+| --- | --- |
+| Ponsel 320 dp, teks 200%, RTL, TalkBack | Buka chat pribadi, grup, channel, bot dan Secret Chat. Nama panjang terpotong dengan elipsis. Perubahan status tidak menggeser avatar ke menu. Periksa urutan fokus, label, tombol kembali dan sasaran sentuh 48 dp. |
+| Jaringan lambat, lalu tersambung | Buka profil dari avatar. Setelah info pengguna dimuat, cek izin panggilan dan pencarian di menu. Masuk dan keluar dari pencarian, seleksi dan edit. Pastikan hanya satu toolbar muncul. |
+| Wallpaper terang dan ramai, tema khusus | Ganti tema sambil menggulir cepat melewati tanggal, kutipan, reaksi, album, stiker dan pesan suara. Periksa warna, sudut kelompok, waktu dan centang. Pilih opsi polling, buka hasil, putar suara dan geser posisi pemutaran. |
+| Rotasi, animasi dinonaktifkan, keyboard layar dan fisik | Buka emoji, lampiran dan balasan. Ketik beberapa baris, hapus lalu kirim. Cek posisi kapsul, mikrofon, kirim dan tombol pesan terbaru terhadap keyboard dan bilah navigasi. |
+| Mikrofon dan kamera diizinkan, lalu ditolak | Tekan lama, geser batal, kunci, jeda, putar pratinjau, hapus dan kirim rekaman. Ulangi dalam mode video. Periksa timer dan petunjuk, serta pastikan penolakan izin mengembalikan kontrol yang dapat diketuk. |
+
 ## Percobaan pencarian nama
 
 `-PMIUIX_RUST_SEARCH=true` mengaktifkan prafilter grup dan channel dari antrean penyimpanan. Tanpa opsi ini, aplikasi memakai pencarian Telegram dan tidak membutuhkan Rust. Tidak ada cache nama. Pencarian pengguna, username, kontak, pesan dan server tetap di Telegram. Jika JNI gagal atau menolak kandidat yang cocok menurut Java, seluruh kandidat diteruskan ke Telegram. Pemeriksaan ulang serta pembacaan nama tambahan punya biaya.

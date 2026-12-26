@@ -12,6 +12,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.RoundedCorner;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
 
@@ -86,6 +87,42 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     public IslandDrawer aiGlowDrawer; // [AI-ALWAYS] subtle Night glint around the island while the AI rewrite runs
     public BlurredBackgroundDrawable blurredBackgroundDrawable;
     private BlurredBackgroundDrawable underKeyboardBackgroundDrawable;
+    private BlurredBackgroundDrawable actionBackground;
+    private ActionSize actionSize;
+    private int actionDiameter;
+
+    public interface ActionSize {
+        int diameter();
+    }
+
+    // A child button can change visibility without invalidating the parent's display list.
+    private final ViewTreeObserver.OnPreDrawListener syncActionSize = () -> {
+        int diameter = actionSize.diameter();
+        if (actionDiameter != diameter) {
+            actionDiameter = diameter;
+            invalidate();
+        }
+        return true;
+    };
+
+    public void setInputAction(BlurredBackgroundDrawable background, ActionSize size) {
+        actionBackground = background;
+        actionBackground.setPadding(dp(7));
+        actionSize = size;
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (actionSize != null) getViewTreeObserver().addOnPreDrawListener(syncActionSize);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (actionSize != null) getViewTreeObserver().removeOnPreDrawListener(syncActionSize);
+        super.onDetachedFromWindow();
+    }
+
     public void setInputIslandBubbleDrawable(BlurredBackgroundDrawable drawable) {
         blurredBackgroundDrawable = drawable;
         blurredBackgroundDrawable.setPadding(dp(7));
@@ -106,6 +143,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
         }
+        if (actionBackground != null) actionBackground.updateColors();
         if (underKeyboardBackgroundDrawable != null) {
             underKeyboardBackgroundDrawable.updateColors();
         }
@@ -284,6 +322,19 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         tmpRect.inset(0, -dp(7));
         tmpRect.offset(0, blurTop + (int) bubbleInputTranlationY);
 
+        if (actionBackground != null) {
+            if (drawInputBackground && actionDiameter > 0 && inputBubbleOffsetLeft == 0 && inputBubbleOffsetRight == 0
+                    && inputBubbleHeightRound >= actionDiameter && tmpRect.width() > actionDiameter * 2 + dp(20)) {
+                int size = actionDiameter + 2 * dp(7);
+                actionBackground.setBounds(tmpRect.right - size, tmpRect.bottom - size, tmpRect.right, tmpRect.bottom);
+                actionBackground.setRadius(actionDiameter / 2);
+                actionBackground.setAlpha(blurredBackgroundDrawable.getAlpha());
+                actionBackground.draw(canvas);
+                tmpRect.right -= actionDiameter + dp(6);
+            } else {
+                actionBackground.setBounds(0, 0, 0, 0);
+            }
+        }
         blurredBackgroundDrawable.setBounds(tmpRect);
         if (drawInputBackground)
             blurredBackgroundDrawable.draw(canvas);
@@ -393,6 +444,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             final int y = (int) event.getY();
 
             captured = blurredBackgroundDrawable != null && blurredBackgroundDrawable.getAlpha() == 255 && blurredBackgroundDrawable.getBounds().contains(x, y)
+                || actionBackground != null && actionBackground.getAlpha() == 255 && actionBackground.getBounds().contains(x, y)
                 || underKeyboardBackgroundDrawable != null && underKeyboardBackgroundDrawable.getBounds().contains(x, y);
 
         }

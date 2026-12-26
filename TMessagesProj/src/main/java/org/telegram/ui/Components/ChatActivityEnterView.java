@@ -182,6 +182,7 @@ import org.telegram.ui.Components.Forum.ForumUtilities;
 import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
 import org.telegram.ui.Components.Premium.boosts.BoostRepository;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
+import com.vgram.app.ui.ConversationLayout;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProviderThemed;
 import org.telegram.ui.Components.chat.SendButtonBlockedByTypingView;
@@ -4325,7 +4326,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         continue;
                     }
                     final float right = child.getX() + child.getWidth();
-                    final float left = child == sendButton ? right - sendButton.width() : child.getX();
+                    final float left = child == sendButton ? right - sendButton.touchWidth() : child.getX();
                     if (x >= left && x < right && y >= child.getY() && y < child.getY() + child.getHeight()) {
                         return true;
                     }
@@ -20407,12 +20408,18 @@ public class ChatActivityEnterView extends FrameLayout implements
             return (int) lerp(circlePadY + getCircleHeight() + circlePadY, dp(32), priceProgress);
         }
 
+        private int minimumTouchSize;
+
+        private int touchWidth() {
+            return Math.max(minimumTouchSize, width());
+        }
+
         @Override
         public boolean onTouchEvent(MotionEvent event) {
             if (getAlpha() <= 0f) { // for accessibility
                 return false;
             }
-            if (event.getAction() == MotionEvent.ACTION_DOWN && (event.getX() < getWidth() - width() || event.getY() < getHeight() - height())) {
+            if (event.getAction() == MotionEvent.ACTION_DOWN && (event.getX() < getWidth() - touchWidth() || event.getY() < getHeight() - Math.max(minimumTouchSize, height()))) {
                 return false;
             }
             return super.onTouchEvent(event);
@@ -20726,6 +20733,41 @@ public class ChatActivityEnterView extends FrameLayout implements
             currentIslandTotalHeight = newIslandTotalHeight;
             onChangedIslandTotalHeight(newIslandTotalHeight);
         }
+    }
+
+    private boolean miuixInput;
+
+    public void enableMiuixInput() {
+        miuixInput = true;
+        final int size = dp(48);
+        sendButtonContainer.getLayoutParams().height = size;
+        sendButton.getLayoutParams().height = size;
+        sendButton.minimumTouchSize = size;
+        for (View button : new View[]{emojiButton, attachButton, audioVideoButtonContainer, audioVideoSendButton}) {
+            if (button != null && button.getLayoutParams() != null) {
+                button.getLayoutParams().width = button.getLayoutParams().height = size;
+            }
+        }
+        ((MarginLayoutParams) messageEditTextContainer.getLayoutParams()).rightMargin = size + dp(6);
+        requestLayout();
+    }
+
+    public int getMiuixActionDiameter() {
+        if (!miuixInput || getVisibility() != VISIBLE || getAlpha() <= 0 || topViewShowed || isLiveComment
+                || editingMessageObject != null || sendButtonContainer.getVisibility() != VISIBLE
+                || botWebViewButton != null && botWebViewButton.getVisibility() == VISIBLE) {
+            return 0;
+        }
+        final int mode = ConversationLayout.composerMode(recordingAudioVideo || recordInterfaceState != 0,
+                audioToSend != null || videoToSendMessageObject != null || recordedAudioPanel != null && recordedAudioPanel.getVisibility() == VISIBLE,
+                sendButton.getVisibility() == VISIBLE && sendButton.getAlpha() > 0);
+        if (mode == ConversationLayout.SEND && !sendButton.isOpen() && sendButton.width() <= sendButton.getMeasuredHeight()) {
+            return sendButton.getMeasuredHeight();
+        }
+        if (mode == ConversationLayout.IDLE && audioVideoButtonContainer.getVisibility() == VISIBLE && audioVideoButtonContainer.getAlpha() > 0) {
+            return audioVideoButtonContainer.getMeasuredWidth();
+        }
+        return 0;
     }
 
     public float getIslandTotalHeight(boolean target) {

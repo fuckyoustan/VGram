@@ -8250,6 +8250,13 @@ public class ChatActivity extends BaseFragment implements
         checkSendButtonBlockedByTyping(false);
 
         chatInputBubbleContainer.addView(chatActivityEnterView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.BOTTOM, 7, 0, 7, 0));
+        if (BuildConfig.MIUIX_UI && chatMode == MODE_DEFAULT && !isReport() && !isInsideContainer && !inBubbleMode) {
+            chatActivityEnterView.enableMiuixInput();
+            chatInputViewsContainer.setInputAction(
+                    glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider),
+                    () -> !inPreviewMode && bottomViewsVisibilityController.getVisibility(MESSAGE_INPUT_CONTAINER) == 1f
+                            && !animatorPollAddAnswerVisibility.getValue() ? chatActivityEnterView.getMiuixActionDiameter() : 0);
+        }
 
         int chatListIndex = contentView.indexOfChild(chatListView);
         chatListIndex = chatListIndex < 0 ? contentView.getChildCount() : (chatListIndex + 1);
