@@ -45,6 +45,15 @@ android {
     }
 
     signingConfigs {
+        if (project.hasProperty('BETA_VERSION_BASE')) {
+            nightly {
+                storeFile file(project.property('NIGHTLY_STORE_FILE'))
+                storeType 'PKCS12'
+                storePassword project.property('NIGHTLY_STORE_PASSWORD')
+                keyAlias project.property('NIGHTLY_KEY_ALIAS')
+                keyPassword project.property('NIGHTLY_KEY_PASSWORD')
+            }
+        }
         release {
             if (project.hasProperty('RELEASE_STORE_FILE')) {
                 storeFile file(project.property('RELEASE_STORE_FILE'))
@@ -65,7 +74,7 @@ android {
         debug {
             debuggable true
             jniDebuggable true
-            signingConfig signingConfigs.debug
+            signingConfig project.hasProperty('BETA_VERSION_BASE') ? signingConfigs.nightly : signingConfigs.debug
             applicationIdSuffix ".beta"
             minifyEnabled false
             shrinkResources false
@@ -140,7 +149,7 @@ android {
         }
     }
 
-    defaultConfig.versionCode = Integer.parseInt(APP_VERSION_CODE)
+    defaultConfig.versionCode = Integer.parseInt(providers.gradleProperty('BETA_VERSION_BASE').getOrElse(APP_VERSION_CODE))
 
     defaultConfig {
         minSdk 23

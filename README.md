@@ -14,7 +14,7 @@ Semua tes dan build dijalankan di [Actions > VGram Android](https://github.com/f
 | `candidate` | Manual | VGram (`com.vgram.app`) bertanda tangan | Pesan pribadi penguji FCM |
 | `release` | Tag `v` diikuti `APP_VERSION_NAME` | VGram (`com.vgram.app`) | Telegram dan GitHub Releases beserta SHA-256 |
 
-Pull request hanya menjalankan pemeriksaan kode. Workflow tidak menyimpan APK sebagai artefak Actions. Riwayat eksekusi tetap tersedia. Kedua aplikasi dapat dipasang berdampingan. Kunci debug sementara dari runner dapat berubah pada build berikutnya sehingga pemasangan ulang Beta bisa diperlukan.
+Pull request hanya menjalankan pemeriksaan kode. Workflow tidak menyimpan APK sebagai artefak Actions. Riwayat eksekusi tetap tersedia. Kedua aplikasi dapat dipasang berdampingan. Pembaruan Beta memerlukan sertifikat yang sama dengan aplikasi terpasang.
 
 ## Konfigurasi GitHub Actions
 
@@ -30,6 +30,14 @@ Tambahkan nilai berikut di **Settings > Secrets and variables > Actions > Secret
 | `MAPS_API_KEY` | Opsional untuk Google Maps. Batasi penggunaannya sesuai paket dan sertifikat. |
 
 Bot API mengirim dokumen sampai 50.000.000 byte. Untuk APK lebih besar, Telethon memakai MTProto dengan bot yang sama, API ID dan hash aplikasi, serta sesi di memori runner. Pesan menyertakan jenis build, nomor run, cabang atau tag, commit dan SHA-256. Nilai klien Telegram dan Firebase yang dikemas ke APK dapat diekstrak. Batasi penerima build uji.
+
+## Pembaruan Beta
+
+Gunakan satu keystore PKCS#12 khusus VGram Beta. Simpan Base64 keystore di `NIGHTLY_KEYSTORE_BASE64`, alias di `NIGHTLY_KEY_ALIAS` dan kata sandi di `NIGHTLY_STORE_PASSWORD` serta `NIGHTLY_KEY_PASSWORD`. Isi **Variables > `EXPECTED_NIGHTLY_SIGNER_SHA256`** dengan sidik jari SHA-256 sertifikat (64 digit heksadesimal tanpa titik dua). Cadangkan keystore terenkripsi dan simpan kata sandi secara terpisah. Jika konfigurasi hilang, pulihkan kunci yang sama dan cocokkan sidik jari dengan catatan semula.
+
+Setiap run `test` memakai `versionCode = 74219 + 10 × GITHUB_RUN_NUMBER`. Percobaan ulang mempertahankan versi. Pertahankan urutan nomor workflow dan gunakan APK dari run terbaru. Distribusi berhenti bila kunci, versi, atau paket tidak cocok.
+
+Beta lama memakai kunci sementara. Jika Android menolak pembaruan karena sertifikat berbeda dan kunci lama tidak tersedia, penggantian sekali diperlukan. Pastikan akses masuk dan simpan data penting sebelum menghapus aplikasi. Secret Chat serta data lokal bisa hilang saat aplikasi dihapus.
 
 ## Rilis
 

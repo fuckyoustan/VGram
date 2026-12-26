@@ -42,6 +42,11 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN != '' }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID != '' }}
           TELEGRAM_TEST_CHAT_ID: ${{ secrets.TELEGRAM_TEST_CHAT_ID != '' }}
+          NIGHTLY_KEYSTORE_BASE64: ${{ secrets.NIGHTLY_KEYSTORE_BASE64 != '' }}
+          NIGHTLY_STORE_PASSWORD: ${{ secrets.NIGHTLY_STORE_PASSWORD != '' }}
+          NIGHTLY_KEY_ALIAS: ${{ secrets.NIGHTLY_KEY_ALIAS != '' }}
+          NIGHTLY_KEY_PASSWORD: ${{ secrets.NIGHTLY_KEY_PASSWORD != '' }}
+          EXPECTED_NIGHTLY_SIGNER_SHA256: ${{ vars.EXPECTED_NIGHTLY_SIGNER_SHA256 != '' }}
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD != '' }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS != '' }}
@@ -49,7 +54,9 @@ jobs:
           FCM_VERIFIED_SHA: ${{ vars.FCM_VERIFIED_SHA == github.sha }}
         run: |
           required=(TG_API_ID TG_API_HASH GOOGLE_SERVICES_JSON TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID)
-          if [[ "$BUILD_TYPE" != test ]]; then
+          if [[ "$BUILD_TYPE" == test ]]; then
+            required+=(NIGHTLY_KEYSTORE_BASE64 NIGHTLY_STORE_PASSWORD NIGHTLY_KEY_ALIAS NIGHTLY_KEY_PASSWORD EXPECTED_NIGHTLY_SIGNER_SHA256)
+          else
             required+=(RELEASE_KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD)
           fi
           if [[ "$BUILD_TYPE" == candidate ]]; then
@@ -147,7 +154,12 @@ jobs:
           ORG_GRADLE_PROJECT_TG_API_ID: ${{ secrets.TG_API_ID }}
           ORG_GRADLE_PROJECT_TG_API_HASH: ${{ secrets.TG_API_HASH }}
           ORG_GRADLE_PROJECT_MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
-        run: ./gradlew :TMessagesProj_App:assembleAfatDebug --no-daemon --max-workers=2
+          NIGHTLY_KEYSTORE_BASE64: ${{ secrets.NIGHTLY_KEYSTORE_BASE64 }}
+          NIGHTLY_STORE_PASSWORD: ${{ secrets.NIGHTLY_STORE_PASSWORD }}
+          NIGHTLY_KEY_ALIAS: ${{ secrets.NIGHTLY_KEY_ALIAS }}
+          NIGHTLY_KEY_PASSWORD: ${{ secrets.NIGHTLY_KEY_PASSWORD }}
+          EXPECTED_NIGHTLY_SIGNER_SHA256: ${{ vars.EXPECTED_NIGHTLY_SIGNER_SHA256 }}
+        run: bash Tools/build_beta.sh ./gradlew :TMessagesProj_App:assembleAfatDebug --no-daemon --max-workers=2
       - name: Build dan tanda tangani VGram
         if: env.BUILD_TYPE != 'test'
         env:
@@ -167,16 +179,21 @@ jobs:
           ./gradlew :TMessagesProj_App:assembleAfatRelease --no-daemon --max-workers=2
       - name: Bersihkan konfigurasi sementara
         if: always()
-        run: rm -f TMessagesProj_App/google-services.json "$RUNNER_TEMP/vgram.jks"
+        run: rm -f TMessagesProj_App/google-services.json "$RUNNER_TEMP/vgram.jks" "$RUNNER_TEMP"/vgram-beta.*.p12
       - name: Verifikasi APK, paket, label, ABI dan tanda tangan
+        env:
+          EXPECTED_NIGHTLY_SIGNER_SHA256: ${{ vars.EXPECTED_NIGHTLY_SIGNER_SHA256 }}
         run: |
           shopt -s globstar nullglob
           files=(TMessagesProj_App/build/outputs/apk/**/*.apk)
           [[ ${#files[@]} == 1 ]]
           cp "${files[0]}" "$APK"
           tools="$ANDROID_HOME/build-tools/36.0.0"
-          "$tools/apksigner" verify --verbose "$APK"
+          "$tools/apksigner" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/certs"
           "$tools/aapt" dump badging "$APK" > "$RUNNER_TEMP/badging"
+          if [[ "$BUILD_TYPE" == test ]]; then
+            python3 Tools/beta_guard.py "$RUNNER_TEMP/badging" "$RUNNER_TEMP/certs"
+          fi
           grep -F "package: name='$PACKAGE'" "$RUNNER_TEMP/badging"
           grep -Fx "application-label:'$LABEL'" "$RUNNER_TEMP/badging"
           grep -Fx "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging"
