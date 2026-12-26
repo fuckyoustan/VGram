@@ -792,6 +792,13 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     }
 
     private int titleMinSideInset;
+    private boolean fitTitleBesideMenu;
+
+    public void setFitTitleBesideMenu(boolean fit) {
+        if (fitTitleBesideMenu == fit) return;
+        fitTitleBesideMenu = fit;
+        requestLayout();
+    }
 
     /** The centered title keeps this far from both edges, e.g. clear of a custom child at the right (a balance). */
     public void setTitleMinSideInset(int value) {
@@ -831,8 +838,14 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         final float doneSpace = getDoneButtonSpace(true);
         int titleSide = Math.max(hasBack ? dp(64) : dp(18), menuWidth > 0 || doneSpace > 0 ? (int) (menuWidth + doneSpace) + dp(6 + 12) : 0);
         titleSide = Math.max(titleSide, titleMinSideInset);
-        titleLayout.setSideInset(titleSide);
-        setMargins(titleLayout, 0, rowTop, 0);
+        int leftInset = titleSide;
+        if (fitTitleBesideMenu && getTitleTextView() != null && !TextUtils.isEmpty(getTitle())) {
+            int textWidth = (int) Math.ceil(getTitleTextView().getTextPaint().measureText(getTitle())) + dp(2);
+            leftInset = com.vgram.app.ui.HomeLayout.titleInset(width, titleSide, textWidth,
+                Math.max(hasBack ? dp(64) : dp(18), titleMinSideInset));
+        }
+        titleLayout.setSideInset(leftInset);
+        setMargins(titleLayout, 0, rowTop, titleSide - leftInset);
         titleLayout.getLayoutParams().height = rowHeight;
 
         if (menu != null) {

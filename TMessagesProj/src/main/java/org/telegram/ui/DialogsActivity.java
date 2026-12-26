@@ -250,6 +250,7 @@ import org.telegram.ui.Components.RLottieDrawable;
 import org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble;
 import org.telegram.ui.Components.RecyclerAnimationScrollHelper;
 import org.telegram.ui.Components.RecyclerItemsEnterAnimator;
+import org.telegram.ui.Components.RadialProgressView;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SearchViewPager;
 import org.telegram.ui.Components.ShareTopView;
@@ -509,6 +510,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public ActionBarMenuItem searchItem;
     private ActionBarMenuItem optionsItem;
     private ActionBarMenuItem composeItem;
+    private RadialProgressView composeProgress;
+    private boolean importingContacts;
     private ActionBarMenuItem speedItem;
     public static boolean switchingTheme;
     private ActionBarMenuItem doneItem;
@@ -3388,6 +3391,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         fragmentSearchFieldWatcher.setDoNotCloseAfterFieldEmpty();
 
         composeItem = null;
+        composeProgress = null;
         if (initialDialogsType == DIALOGS_TYPE_DEFAULT) {
             optionsItem = menu.addItem(4, R.drawable.ic_ab_other);
             optionsItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
@@ -3404,6 +3408,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 composeItem = menu.addItem(5, R.drawable.msg_edit);
                 composeItem.setContentDescription(getString(R.string.NewMessageTitle));
                 composeItem.setOnClickListener(v -> onComposeClick());
+                setContactsImportProgress(importingContacts);
             }
         }
 
@@ -10819,13 +10824,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else if (id == NotificationCenter.encryptedChatUpdated) {
             updateVisibleRows(0);
         } else if (id == NotificationCenter.contactsDidLoad) {
+            boolean wasVisible = importingContacts;
+            setContactsImportProgress(false);
             if (viewPages == null || dialogsListFrozen) {
                 return;
-            }
-            boolean wasVisible = false;
-            if (floatingButton3 != null) {
-                wasVisible = floatingButton3.getProgressVisible();
-                floatingButton3.setProgressVisible(false, true);
             }
             for (ViewPage page : viewPages) {
                 page.dialogsAdapter.setForceUpdatingContacts(false);
@@ -10963,9 +10965,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             updateDialogsHint();
             checkEmailConfig();
         } else if (id == NotificationCenter.forceImportContactsStart) {
-            if (floatingButton3 != null) {
-                floatingButton3.setProgressVisible(true, true);
-            }
+            setContactsImportProgress(true);
             if (viewPages != null) {
                 for (ViewPage page : viewPages) {
                     page.dialogsAdapter.setForceShowEmptyCell(false);
@@ -13446,6 +13446,23 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 updateDialogsHint();
             }
         }, 0);
+    }
+
+    private void setContactsImportProgress(boolean visible) {
+        importingContacts = visible;
+        if (composeItem != null) {
+            if (visible && composeProgress == null) {
+                composeProgress = new RadialProgressView(composeItem.getContext(), getResourceProvider());
+                composeProgress.setSize(dp(18));
+                composeProgress.setStrokeWidth(2);
+                composeProgress.setProgressColorKey(Theme.key_actionBarDefaultIcon);
+                composeItem.addView(composeProgress, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
+            }
+            composeItem.getIconView().setVisibility(visible ? View.INVISIBLE : View.VISIBLE);
+            if (composeProgress != null) composeProgress.setVisibility(visible ? View.VISIBLE : View.GONE);
+        } else if (floatingButton3 != null) {
+            floatingButton3.setProgressVisible(visible, true);
+        }
     }
 
     private void onComposeClick() {

@@ -9,6 +9,9 @@ object HomeLayout {
 
     @JvmStatic fun floating(value: Any?) = value == "floating"
 
+    @JvmStatic fun titleInset(width: Int, menu: Int, title: Int, minimum: Int) =
+        (width - menu - title).coerceIn(minimum, maxOf(minimum, menu))
+
     @JvmStatic fun barWidth(available: Int, floating: Boolean, preferred: Int): Int =
         if (floating) minOf(available - 2 * (available * 7 / 100), preferred + preferred * 24 / 320) else available
 

@@ -260,7 +260,10 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
             }
         } else {
             simpleActionBar.setTitle(getString(R.string.Contacts));
-            if (useContactsHeader()) simpleActionBar.getTitleTextView().setTextSize(20);
+            if (useContactsHeader()) {
+                simpleActionBar.setFitTitleBesideMenu(true);
+                simpleActionBar.getTitleTextView().setTextSize(20);
+            }
         }
 
         if (!hasMainTabs) {
