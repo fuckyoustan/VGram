@@ -1,5 +1,13 @@
 # Pemeriksaan VGram
 
+## Pembaruan VGram Beta
+
+[Verifikasi penandatanganan](https://github.com/fuckyoustan/VGram/actions/runs/51881788469) lulus pada `f682d30cc`. Dengan data sintetis, `test_beta.py` memeriksa kenaikan `versionCode` dari 74329 ke 74339, percobaan ulang, batas Android, konfigurasi yang hilang, penghapusan keystore saat build gagal, paket yang salah, serta sertifikat yang hilang, berbeda atau ganda.
+
+Pada setiap pengiriman Beta, lihat langkah **Verifikasi APK, paket, label, ABI dan tanda tangan**. Cocokkan kode versi dengan `74219 + 10 × nomor run`, paket `com.vgram.app.beta`, label `VGram Beta` dan ABI `arm64-v8a`. Hanya satu sertifikat yang cocok dengan sidik jari tersimpan yang boleh lolos. Pastikan **Kirim APK ke Telegram** berhasil dan langkah GitHub Releases dilewati.
+
+**Uji perangkat yang masih diperlukan:** gunakan dua APK berurutan yang memakai kunci tetap. Pada APK pertama, masuk dan pilih navigasi Mengambang. Buka APK kedua dari Telegram, pilih **Perbarui**, lalu periksa akun aktif, pengaturan, pesan dan notifikasi. Beta lama dari run #3 dan #10 memakai konfigurasi debug sementara. Jika Android melaporkan konflik tanda tangan, pastikan akses login dan amankan data lokal sebelum mempertimbangkan penghapusan aplikasi. Secret Chat terikat ke perangkat dan sesi.
+
 ## Beranda Chat Miuix
 
 Di GitHub Actions, `HomeLayoutTest` menguji preferensi kosong atau rusak, lebar 320 dan 600 dp, inset 0 dan 24 dp, tab opsional, batas kelompok dan progres gulir. `PaletteTest` menghitung kontras teks pada tema Miuix siang dan malam. `test_home.py` memeriksa label bawaan dan Indonesia, ukuran sasaran sentuh, ruang label dan pemakaian margin judul saat kode Java memulihkan posisi gulir. Pemeriksaan sumber dan dimensi ini belum membuktikan tampilan pada perangkat.
@@ -10,6 +18,8 @@ Setelah tinjauan independen, [lima pemeriksaan integrasi baru](https://github.co
 
 [Verifikasi `bcdaa114f`](https://github.com/fuckyoustan/VGram/actions/runs/51797886197) lulus setelah perbaikan keenam temuan. Job `verify` mencakup pemeriksaan integrasi, tes Miuix, kompilasi Java Telegram dan pemeriksaan urutan tugas JNI.
 
+[Pemeriksaan lanjutan](https://github.com/fuckyoustan/VGram/actions/runs/51884659103) mendeteksi dua masalah setelah tombol berpindah ke header: judul Kontak terlalu sempit dan progres impor masih mengarah ke tombol bawah. [Verifikasi `7a0c5d029`](https://github.com/fuckyoustan/VGram/actions/runs/51884875044) lulus setelah lebar judul menyesuaikan ruang menu dan progres tampil pada tombol tulis di header.
+
 | Pemeriksaan perangkat yang masih diperlukan | Hasil yang diharapkan |
 | --- | --- |
 | Pengaturan Chat, Daftar Chat, Gaya navigasi | Tetap saat instalasi baru. Mengambang berlaku saat kembali. Tab dan posisi gulir tetap sama. Pilihan bertahan setelah mulai ulang dan ganti akun. |
@@ -17,6 +27,9 @@ Setelah tinjauan independen, [lima pemeriksaan integrasi baru](https://github.co
 | Tanpa sematan, semua disematkan, campuran, sematan berbeda per folder | Satu judul per kelompok berisi chat. Seret, lepas sematan dan arsipkan tanpa memindahkan baris layanan ke kelompok. |
 | Stories terbuka, tertutup, milik sendiri atau kosong | Satu judul saat menggulir. Aksi status, koneksi, pencarian, tulis dan pilih banyak tetap tersedia pada mode yang sesuai. |
 | Kedua gaya navigasi, gestur dan tiga tombol, layar 320 dp hingga tablet | Chat terakhir dan tombol tulis dapat dijangkau, termasuk saat pembaruan aplikasi tersedia. |
+| Navigasi Mengambang pada 320 dp, 390 dp dan tablet | Jarak kiri dan kanan sama, bilah paling lebar 344 dp. Label, avatar, ikon dan lencana tetap di dalam bilah. Tetap mengisi lebar konten. |
+| Header Chat dan Kontak | Tulis pesan dan tambah kontak dapat dibuka dari header tanpa tombol bawah ganda. Periksa judul pada 320 dp, progres saat impor kontak dimulai dan selesai, daftar kontak kosong, pencarian, seleksi, akun dibekukan, Stories dan pemilih kontak. |
+| Profil sendiri dan Pengaturan | Edit profil tersedia sekali di header. Periksa semua tujuan kelompok akun dan perangkat, notifikasi dan privasi, chat dan folder, serta bahasa. Periksa juga profil pengguna lain. |
 | Baris pertama setiap kelompok tepat di tepi atas | Terima pesan, pindah folder, buka kembali daftar dan ubah posisi sematan. Judul tidak berulang dan daftar tidak bergeser sebesar tinggi judul. |
 | Teks 200%, bahasa RTL, keyboard fisik, TalkBack, animasi nonaktif | Periksa nama panjang, ikon status, label navigasi dan folder. Fokus terlihat, tujuan terbaca dan aksi bisa dijalankan tanpa sentuhan. |
 | Balik arah saat menutup Stories, lalu lepaskan jari | Judul Chat kembali tanpa bertumpuk dengan judul Stories. |
