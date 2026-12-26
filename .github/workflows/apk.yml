@@ -2,7 +2,7 @@ name: VGram Android
 
 on:
   push:
-    branches: [main, verify/miuix-conversation]
+    branches: [main]
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -28,7 +28,7 @@ env:
 
 jobs:
   config:
-    if: github.event_name != 'pull_request' && github.ref != 'refs/heads/verify/miuix-conversation'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     outputs:
       kind: ${{ steps.route.outputs.kind }}
