@@ -97,7 +97,9 @@ class ConversationIntegration(TestCase):
 
     def test_overflow_actions_are_hidden_and_restored_before_dispatch(self):
         entry = (UI / 'Components/ChatActivityEnterView.java').read_text(encoding='utf8')
-        overflow = entry.split('private void showInputOverflow()', 1)[1].split('private boolean isIosButtonPlacement()', 1)[0]
+        self.assertIn('private void showInputOverflow()', entry)
+        self.assertIn('private void measureIosField(', entry)
+        overflow = entry.split('private void showInputOverflow()', 1)[1].split('private void restoreOverflowViews()', 1)[0]
         layout = entry.split('private void measureIosField(', 1)[1].split('private int inputButtonSize()', 1)[0]
         self.assertIn('restoreOverflowViews()', overflow)
         self.assertIn('action.performClick()', overflow)
