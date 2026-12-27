@@ -106,7 +106,7 @@ class ConversationIntegration(TestCase):
 
     def test_streaming_stop_keeps_its_own_touch_target(self):
         entry = (UI / 'Components/ChatActivityEnterView.java').read_text(encoding='utf8')
-        dispatch = entry.split('public boolean dispatchTouchEvent(MotionEvent ev)', 1)[1].split('public boolean dispatchHoverEvent', 1)[0]
+        dispatch = entry.split('sendButtonContainer = new FrameLayout', 1)[1].split('public boolean dispatchHoverEvent', 1)[0]
         self.assertIn('SteamingSendButtonState.STOP', dispatch)
         self.assertIn('sendButtonBlockedByTypingView.dispatchTouchEvent', dispatch)
         self.assertIn('sendButton.cancelLongPress()', entry.split('public void setBlockedByStreaming(', 1)[1][:600])
