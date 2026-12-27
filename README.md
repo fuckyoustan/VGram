@@ -1,6 +1,6 @@
 # VGram untuk Android
 
-Klien tidak resmi yang menggunakan API Telegram. Fork ini mempertahankan login, penyimpanan akun, sinkronisasi, navigasi dan notifikasi Telegram Android. Tema Miuix mencakup daftar chat dan percakapan. Penyaringan nama lewat Rust masih dalam pengujian dan nonaktif secara bawaan.
+Klien tidak resmi yang menggunakan API Telegram. Fork ini mempertahankan login, penyimpanan akun, sinkronisasi, navigasi dan notifikasi Telegram Android. Antarmuka iOS menjadi tampilan bawaan VGram untuk daftar chat, percakapan, kolom tulis dan menu pesan. Penyaringan nama lewat Rust masih dalam pengujian dan nonaktif secara bawaan.
 
 **Status: pengembangan.** Pengiriman FCM dari Telegram belum terverifikasi. Lihat [hasil pengujian dan syarat rilis](docs/verification.md).
 
@@ -48,6 +48,6 @@ Naikkan `APP_VERSION_NAME` dan `APP_VERSION_CODE` di `gradle.properties` untuk s
 ## Sumber dan lisensi
 
 - [Telegram Android 13.4.6](https://github.com/TelegramMessenger/Telegram-Android/tree/4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7), Nikolai Kudashov dan kontributor, [GNU GPL](LICENSE). Pertahankan atribusi dan sediakan kode sumber lengkap yang sesuai dengan setiap APK yang dibagikan, termasuk perubahan fork dan instruksi build.
-- [Miuix Compose 0.8.7](https://github.com/compose-miuix-ui/miuix/tree/v0.8.7) dipilih untuk dukungan SDK 23/36. Pertahankan pemberitahuan lisensi Miuix dan dependensi lain saat distribusi.
-- [tgclient](https://github.com/dikafarabian/tgclient/tree/2a72b0f27ccdc0da0f8e14df9f3bd5035db54cfe) menjadi acuan konfigurasi dan diagnostik FCM. [entinyGram](https://github.com/entinyGram/android) menjadi referensi fitur lanjutan. Tampilan mengacu pada Miuix.
+- [entinyGram Android](https://github.com/entinyGram/android/tree/a9b63e1a304b8b0fa27b47336cd738a74018672b) menjadi acuan komponen iOS yang diadaptasi ke View Telegram. Pemberitahuan dan lisensi adaptasi tercatat di [third_party/entinygram/LICENSE](third_party/entinygram/LICENSE).
+- [tgclient](https://github.com/dikafarabian/tgclient/tree/2a72b0f27ccdc0da0f8e14df9f3bd5035db54cfe) menjadi acuan konfigurasi dan diagnostik FCM. Tampilan pesan dan navigasi yang tidak memiliki padanan iOS aktif tetap menggunakan View native Telegram.
 - Sebelum distribusi, periksa [ketentuan API Telegram](https://core.telegram.org/api/terms) dan [panduan keamanan](https://core.telegram.org/mtproto/security_guidelines).

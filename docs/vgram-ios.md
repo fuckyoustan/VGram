@@ -18,3 +18,9 @@ Pratinjau pengaturan menggambarkan perubahan dengan Canvas agar tetap terlihat p
 Tekan lama sebuah pesan, lalu lepaskan untuk membuka kartu. Ketuk aksi atau geser di antara baris aksi dan lepaskan. Gunakan **Pilih** untuk menandai beberapa pesan. VGram memakai izin, reaksi dan konfirmasi penghapusan Telegram.
 
 Nama modul internal `:miuix-ui` tetap dipakai untuk helper Kotlin dan pengujian. Profil mengikuti Telegram 13.4.6. Lihat [pemeriksaan perangkat](verification.md) untuk membedakan cakupan tes dari hasil penggunaan langsung.
+
+## Bukti Actions
+
+Run [52066162261](https://github.com/fuckyoustan/VGram/actions/runs/52066162261) pada commit `9a174af5e7dda6c7e6e0a4eb568b1ac51fd2324e` meluluskan 44 tes Python, tes JVM, Rust dan JNI, tes unit helper Kotlin, perakitan modul helper serta kompilasi Java Telegram. Pemeriksaan urutan JNI juga lulus. Workflow distribusi dilewati dan tidak ada APK atau artefak publik dari run ini.
+
+Pemeriksaan perangkat pada `docs/verification.md` tetap diperlukan untuk TalkBack, RTL, teks 200%, gestur, performa, instalasi baru dan pembaruan dari Beta #22.

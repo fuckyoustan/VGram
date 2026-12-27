@@ -61,15 +61,15 @@ Job `verify` di [GitHub Actions](../.github/workflows/apk.yml) menguji prioritas
 - Gunakan akun biasa dan Premium, dengan dan tanpa stories. Periksa satu judul saja saat berpindah tab, akun, arsip, status koneksi, seleksi, pencarian dan rotasi. Ketuk judul, cari, tulis, dan buka status emoji.
 - Di ponsel kecil (375 dp), besar dan tablet, periksa potret/lanskap, bahasa Indonesia dan RTL, TalkBack, keyboard fisik, teks 200%, animasi mati, sasaran 48 dp, inset dan posisi keyboard. Periksa juga daftar kosong, pemuatan dan jaringan putus.
 - Geser, balas, pilih pesan, kirim ke Pesan Tersimpan, buka kembali, gunakan lampiran, rekam dan buka emoji. Periksa waktu dan centang pada wallpaper kustom.
-- Bandingkan dua instalasi bersih dengan `-PMIUIX_UI=false` dan `true`, data serta perangkat sama, tanpa debugger. Catat waktu mulai, memori, p95 frame dan proporsi frame lambat saat gulir dan membuka chat. Selidiki kenaikan p95 di atas 5% atau frame lambat di atas satu poin persentase.
+- Bandingkan dua instalasi bersih dengan data dan perangkat yang sama, tanpa debugger. Keduanya harus memakai tampilan iOS bawaan. Catat waktu mulai, memori, p95 frame dan proporsi frame lambat saat gulir dan membuka chat. Selidiki kenaikan p95 di atas 5% atau frame lambat di atas satu poin persentase.
 
-Permukaan netral membedakan daftar dan percakapan. Biru menandai tindakan utama dan pesan belum dibaca. Judul Miuix mengikuti skala teks sistem; jarak avatar dan teks memisahkan pengirim dari pratinjau. Baris Telegram mempertahankan posisi gestur dan daur ulang. Gelembung membedakan arah pesan lewat posisi dan warna. Transisi mengikuti kontrol Telegram yang sudah ada.
+Permukaan netral membedakan daftar dan percakapan. Biru menandai tindakan utama dan pesan belum dibaca. Judul percakapan mengikuti skala teks sistem; jarak avatar dan teks memisahkan pengirim dari pratinjau. Baris Telegram mempertahankan posisi gestur dan daur ulang. Gelembung membedakan arah pesan lewat posisi dan warna. Transisi mengikuti kontrol Telegram yang sudah ada.
 
-### Matriks layar percakapan Miuix
+### Matriks layar percakapan iOS
 
 [Pemeriksaan awal](https://github.com/fuckyoustan/VGram/actions/runs/51918578954) lulus pada `4dbe39eb6`. Setelah tinjauan independen, [delapan pemeriksaan sumber](https://github.com/fuckyoustan/VGram/actions/runs/51921951681) gagal pada `48c05a7e2`. Tes ini memeriksa kaitan antara kontrol Android dan logika tata letak. Tes JVM menghitung ruang judul dan tinggi header serta mengukur kontras warna aset pada gelembung biasa dan terpilih.
 
-[Verifikasi perbaikan `739728222`](https://github.com/fuckyoustan/VGram/actions/runs/51922814520) lulus setelah perubahan pada tombol Stop bot, jarak tombol lampiran, pengukuran header, sasaran sentuh avatar dan timer, warna pesan serta radius media. Job `verify` meluluskan 46 tes Python, 2 tes Rust, pemeriksaan JVM dan JNI, tes Miuix serta kompilasi Java Telegram. Semua job distribusi dilewati. Run ini tidak menghasilkan APK atau artefak unduhan.
+[Verifikasi perbaikan `739728222`](https://github.com/fuckyoustan/VGram/actions/runs/51922814520) lulus setelah perubahan pada tombol Stop bot, jarak tombol lampiran, pengukuran header, sasaran sentuh avatar dan timer, warna pesan serta radius media. Job `verify` meluluskan 46 tes Python, 2 tes Rust, pemeriksaan JVM dan JNI, tes helper Kotlin serta kompilasi Java Telegram. Semua job distribusi dilewati. Run ini tidak menghasilkan APK atau artefak unduhan.
 
 Telegram tetap menggambar gelembung teks, kutipan, reaksi dan kontrol suara. Batas radius gambar mengikuti sisi terpendek media. Saat merekam, meninjau rekaman atau mengirim pesan berbayar, kolom tulis memakai latar penuh agar kontrol asli tetap muat.
 
