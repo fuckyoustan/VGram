@@ -53,3 +53,9 @@ class MessageMenu(TestCase):
         self.assertIn('didLongPressRelease(ChatMessageCell cell, boolean cancelled)', delegate)
         self.assertIn('queuePendingMessageMenu(cell, position, x, y)', delegate)
         self.assertIn('finishPendingMessageMenu(cancelled)', delegate)
+
+    def test_message_cell_release_tracks_the_primary_pointer(self):
+        cell = Path('TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java').read_text(encoding='utf8')
+        touch = cell.split('public boolean onTouchEvent(MotionEvent event)', 1)[1].split('protected boolean onLongPress()', 1)[0]
+        for token in ('menuLongPressPointerId', 'ACTION_POINTER_UP', 'getActionIndex()', 'getPointerId('):
+            self.assertIn(token, touch, token)
