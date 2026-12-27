@@ -5,6 +5,12 @@ UI = Path('TMessagesProj/src/main/java/org/telegram/ui')
 
 
 class HomeIntegration(TestCase):
+    def test_tabs_are_interactive_at_visible_endpoint(self):
+        tabs = (UI / 'MainTabsActivity.java').read_text(encoding='utf8')
+        layout = tabs.split('private void checkUi_tabsPosition()', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('tabsView.setClickable(factor >= 1f);', layout)
+        self.assertIn('tabsView.setEnabled(factor >= 1f);', layout)
+
     def test_tab_reselection_keeps_other_tabs_and_badges(self):
         tabs = (UI / 'MainTabsActivity.java').read_text(encoding='utf8')
         for hook in ('HomeLayout.firstFolder(', 'AccDescrUnreadCount', 'HomeLayout.barBottom(', 'IosGlass.'):
