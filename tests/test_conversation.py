@@ -94,3 +94,19 @@ class ConversationIntegration(TestCase):
         self.assertTrue('recordCircle = new RecordCircle(' in entry)
         self.assertTrue('sendMessage();' in entry.split('sendButton.setOnClickListener', 1)[1][:500])
         self.assertTrue('delegate.onMessageSend(' in entry)
+
+    def test_overflow_actions_are_hidden_and_restored_before_dispatch(self):
+        entry = (UI / 'Components/ChatActivityEnterView.java').read_text(encoding='utf8')
+        overflow = entry.split('private void showInputOverflow()', 1)[1].split('private void measureIosField', 1)[0]
+        layout = entry.split('private void measureIosField', 1)[1].split('private int inputButtonSize()', 1)[0]
+        self.assertIn('restoreOverflowViews()', overflow)
+        self.assertIn('action.performClick()', overflow)
+        self.assertIn('hideOverflow(', layout)
+        self.assertIn('overflowCompact', layout)
+
+    def test_streaming_stop_keeps_its_own_touch_target(self):
+        entry = (UI / 'Components/ChatActivityEnterView.java').read_text(encoding='utf8')
+        dispatch = entry.split('public boolean dispatchTouchEvent(MotionEvent ev)', 1)[1].split('public boolean dispatchHoverEvent', 1)[0]
+        self.assertIn('SteamingSendButtonState.STOP', dispatch)
+        self.assertIn('sendButtonBlockedByTypingView.dispatchTouchEvent', dispatch)
+        self.assertIn('sendButton.cancelLongPress()', entry.split('public void setBlockedByStreaming(', 1)[1][:600])
