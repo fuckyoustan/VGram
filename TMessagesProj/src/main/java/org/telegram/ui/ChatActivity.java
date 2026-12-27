@@ -300,6 +300,8 @@ import org.telegram.ui.Components.chat.ChatActivitySearchContainer;
 import org.telegram.ui.Components.chat.layouts.ChatActivityActionsButtonsLayout;
 import org.telegram.ui.Components.chat.layouts.ChatActivityChannelButtonsLayout;
 import org.telegram.ui.Components.chat.ChatInputViewsContainer;
+import org.telegram.ui.Components.chat.IosMessageMenu;
+import org.telegram.ui.Components.blur3.IosGlass;
 import org.telegram.ui.Components.chat.ChatListViewPaddingsAnimator;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
 import org.telegram.ui.Components.chat.WallpaperBitmapProvider;
@@ -1080,6 +1082,13 @@ public class ChatActivity extends BaseFragment implements
     private boolean scrimPopupWindowHideDimOnDismiss = true;
     private int scrimPopupX, scrimPopupY;
     private ActionBarMenuSubItem[] scrimPopupWindowItems;
+    private IosMessageMenu iosMessageMenu;
+    private static final int OPTION_SELECT_MESSAGE = 10001;
+    private View pendingMessageMenuView;
+    private int pendingMessageMenuPosition;
+    private float pendingMessageMenuX;
+    private float pendingMessageMenuY;
+    private MessageObject pendingMessageMenu;
     private ActionBarMenuSubItem menuDeleteItem;
     private final Runnable updateDeleteItemRunnable = new Runnable() {
         @Override
@@ -1750,22 +1759,67 @@ public class ChatActivity extends BaseFragment implements
                 if (messageObject == null) return false;
                 showMenu = messageObject.messageOwner.action instanceof TLRPC.TL_messageActionSetMessagesTTL || actionCell.getMessageObject().type == MessageObject.TYPE_SUGGEST_PHOTO || actionCell.getMessageObject().isWallpaperAction() || actionCell.getMessageObject().type == MessageObject.TYPE_GIFT_STARS;
             }
-            if (!actionBar.isActionModeShowed() && (!isReport() || showMenu)) {
-                result = createMenu(view, false, true, x, y, true);
+            if (!actionBar.isActionModeShowed() && !isReport() && showMenu) {
+                queuePendingMessageMenu(view, position, x, y);
+                result = true;
             } else {
                 boolean outside = false;
                 if (view instanceof ChatMessageCell) {
                     outside = !((ChatMessageCell) view).isInsideBackground(x, y);
                 }
                 processRowSelect(view, outside, x, y);
-            }
-            if (view instanceof ChatMessageCell && (((ChatMessageCell) view).getMessageObject() != null && ((ChatMessageCell) view).getMessageObject().type != MessageObject.TYPE_JOINED_CHANNEL)) {
-                startMultiselect(position);
-                result = true;
+                if (view instanceof ChatMessageCell && ((ChatMessageCell) view).getMessageObject() != null
+                        && ((ChatMessageCell) view).getMessageObject().type != MessageObject.TYPE_JOINED_CHANNEL) {
+                    startMultiselect(position);
+                }
             }
             return result;
         }
+
+        @Override
+        public void onLongClickRelease(boolean cancelled) {
+            finishPendingMessageMenu(cancelled);
+        }
+
     };
+
+    private void finishPendingMessageMenu(boolean cancelled) {
+        if (cancelled) {
+            pendingMessageMenuView = null;
+            pendingMessageMenu = null;
+            if (iosMessageMenu != null) iosMessageMenu.cancelGesture(true);
+            return;
+        }
+        View view = pendingMessageMenuView;
+        MessageObject expected = pendingMessageMenu;
+        int position = pendingMessageMenuPosition;
+        float x = pendingMessageMenuX;
+        float y = pendingMessageMenuY;
+        pendingMessageMenuView = null;
+        pendingMessageMenu = null;
+        if (view == null || expected == null || !view.isAttachedToWindow()
+                || chatListView == null || chatListView.getChildAdapterPosition(view) != position) return;
+        MessageObject current = view instanceof ChatMessageCell
+                ? ((ChatMessageCell) view).getMessageObject()
+                : view instanceof ChatActionCell ? ((ChatActionCell) view).getMessageObject() : null;
+        if (current != expected || current.deleted || scrimPopupWindow != null || hasTextSelection() || isTryingTextSelection()) return;
+        createMenu(view, true, true, x, y, true);
+    }
+
+    private void queuePendingMessageMenu(View view, int position, float x, float y) {
+        MessageObject message = view instanceof ChatMessageCell
+                ? ((ChatMessageCell) view).getMessageObject()
+                : view instanceof ChatActionCell ? ((ChatActionCell) view).getMessageObject() : null;
+        if (message == null) return;
+        if (pendingMessageMenuView == view && pendingMessageMenu != null
+                && pendingMessageMenu.getId() == message.getId()
+                && pendingMessageMenu.getDialogId() == message.getDialogId()) return;
+        pendingMessageMenuView = view;
+        pendingMessageMenuPosition = position;
+        pendingMessageMenuX = x;
+        pendingMessageMenuY = y;
+        pendingMessageMenu = message;
+    }
 
     public ChatActionCell findWalletSendLanding(TL_wallet.walletTransaction transaction) {
         if (chatListView == null || chatAdapter == null) return null;
@@ -11499,7 +11553,7 @@ public class ChatActivity extends BaseFragment implements
                     scrimBlur3SourceBitmap.setBitmap(bitmapOptions);
                     Blur3Utils.checkBitmapSourceMatrixScale(scrimBlur3SourceBitmap, fragmentView);
                     scrimBlur3Factory.invalidateAllLinkedViews();
-                });
+                }, iosMessageMenu == null ? 100 : IosGlass.current().getMenuBlur());
             }
         } else {
             scrimViewProgress = scrimPaintAlpha / max;
@@ -32639,6 +32693,11 @@ public class ChatActivity extends BaseFragment implements
                 selectedObject = message;
                 selectedObjectGroup = groupedMessages;
                 fillMessageMenu(primaryMessage, icons, items, options);
+                if (v instanceof ChatMessageCell && canSelectFromMenu(message) && !onchainOfferCard) {
+                    items.add(getString(R.string.Select));
+                    icons.add(R.drawable.msg_select);
+                    options.add(OPTION_SELECT_MESSAGE);
+                }
             }
 
             if (selectedObject != null && selectedObject.isHiddenSensitive() && !selectedObject.isMediaSpoilersRevealed) {
@@ -33511,6 +33570,8 @@ public class ChatActivity extends BaseFragment implements
                     }
 
                     ActionBarMenuSubItem cell = new ActionBarMenuSubItem(getParentActivity(), a == 0, a == N - 1, themeDelegate);
+                    cell.setItemHeight(48);
+                    cell.setFocusable(true);
                     cell.setMinimumWidth(AndroidUtilities.dp(200));
                     cell.setTextAndIcon(items.get(a), icons.get(a));
 
@@ -33559,11 +33620,22 @@ public class ChatActivity extends BaseFragment implements
                     }
                     popupLayout.addView(cell);
                     final int i = a;
+                    final int optionId = options.get(i);
+                    final int menuMessageId = message.getId();
+                    final long menuDialogId = message.getDialogId();
                     cell.setOnClickListener(v1 -> {
-                        if (selectedObject == null || i >= options.size()) {
+                        if (!selectMessageFromMenu(menuMessageId, menuDialogId, optionId, options)) {
                             return;
                         }
-                        processSelectedOption(options.get(i));
+                        if (optionId == OPTION_SELECT_MESSAGE) {
+                            closeMenu();
+                            if (v instanceof ChatMessageCell && v.isAttachedToWindow()
+                                    && ((ChatMessageCell) v).getMessageObject() == message) {
+                                createMenu(v, false, true, x, y, true);
+                            }
+                        } else {
+                            processSelectedOption(optionId);
+                        }
                     });
                     if (option == OPTION_TRANSLATE) {
                         final boolean translateEnabled = getMessagesController().getTranslateController().isContextTranslateEnabled();
@@ -33582,7 +33654,8 @@ public class ChatActivity extends BaseFragment implements
                             final String fromLang = selectedObject.messageOwner.originalLanguage;
                             cell.setVisibility(View.VISIBLE);
                             cell.setOnClickListener(e -> {
-                                if (selectedObject == null || i >= options.size() || getParentActivity() == null) {
+                                if (!selectMessageFromMenu(menuMessageId, menuDialogId, OPTION_TRANSLATE, options)
+                                        || selectedObject == null || i >= options.size() || getParentActivity() == null) {
                                     return;
                                 }
                                 String toLangValue = fromLang != null && fromLang.equals(toLang) ? toLangDefault : toLang;
@@ -33607,7 +33680,8 @@ public class ChatActivity extends BaseFragment implements
                                 ) ? View.VISIBLE : View.GONE
                             );
                             cell.setOnClickListener(e -> {
-                                if (selectedObject == null || i >= options.size() || getParentActivity() == null) {
+                                if (!selectMessageFromMenu(menuMessageId, menuDialogId, OPTION_TRANSLATE, options)
+                                        || selectedObject == null || i >= options.size() || getParentActivity() == null) {
                                     return;
                                 }
 
@@ -33666,7 +33740,8 @@ public class ChatActivity extends BaseFragment implements
                                 }
                             );
                             cell.setOnClickListener(e -> {
-                                if (selectedObject == null || i >= options.size() || getParentActivity() == null) {
+                                if (!selectMessageFromMenu(menuMessageId, menuDialogId, OPTION_TRANSLATE, options)
+                                        || selectedObject == null || i >= options.size() || getParentActivity() == null) {
                                     return;
                                 }
                                 String toLangValue = fromLang[0] != null && fromLang[0].equals(toLang) ? toLangDefault : toLang;
@@ -33701,7 +33776,8 @@ public class ChatActivity extends BaseFragment implements
                             }, 250);
                         } else if (translateEnabled) {
                             cell.setOnClickListener(e -> {
-                                if (selectedObject == null || i >= options.size() || getParentActivity() == null) {
+                                if (!selectMessageFromMenu(menuMessageId, menuDialogId, OPTION_TRANSLATE, options)
+                                        || selectedObject == null || i >= options.size() || getParentActivity() == null) {
                                     return;
                                 }
 
@@ -34018,6 +34094,13 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
 
+            if (iosMessageMenu != null) iosMessageMenu.dismiss();
+            iosMessageMenu = new IosMessageMenu(v);
+            for (int i = 0; optionsView == null && scrimPopupWindowItems != null && i < scrimPopupWindowItems.length && i < options.size(); i++) {
+                ActionBarMenuSubItem target = scrimPopupWindowItems[i];
+                if (target != null) iosMessageMenu.bind(target, options.get(i));
+            }
+
             ReactionsContainerLayout finalReactionsLayout1 = reactionsLayout;
             if (reactionsLayout != null) {
                 reactionsLayout.setParentLayout(scrimPopupContainerLayout);
@@ -34028,6 +34111,10 @@ public class ChatActivity extends BaseFragment implements
                     super.dismiss();
                     if (scrimPopupWindow != this) {
                         return;
+                    }
+                    if (iosMessageMenu != null) {
+                        iosMessageMenu.dismiss();
+                        iosMessageMenu = null;
                     }
                     if (Bulletin.getVisibleBulletin() == messageSeenPrivacyBulletin && messageSeenPrivacyBulletin != null) {
                         messageSeenPrivacyBulletin.hide();
@@ -34138,7 +34225,7 @@ public class ChatActivity extends BaseFragment implements
             }
             chatListView.stopScroll();
             chatLayoutManager.setCanScrollVertically(false);
-            dimBehindView(v, true);
+            dimBehindView(v, IosGlass.current().getMenuBlurEnabled(), true);
             hideHints(false);
             if (topUndoView != null) {
                 topUndoView.hide(true, 1);
@@ -35008,6 +35095,49 @@ public class ChatActivity extends BaseFragment implements
             }
         }
         MediaController.saveFile(path, getParentActivity(), messageObject.isVideo() ? 1 : 0, null, null);
+    }
+
+    private boolean canSelectFromMenu(MessageObject message) {
+        int type = getMessageType(message);
+        return type >= 2 && type != 20 && !message.isEphemeral() && !message.isSponsored()
+                && message.type != MessageObject.TYPE_JOINED_CHANNEL && !message.deleted
+                && (chatActivityEnterView == null || !(chatActivityEnterView.isRecordingAudioVideo() || chatActivityEnterView.isRecordLocked()));
+    }
+
+    private boolean selectMessageFromMenu(int messageId, long dialogId, int option, ArrayList<Integer> options) {
+        if (selectedObject == null
+                || selectedObject.getId() != messageId
+                || selectedObject.getDialogId() != dialogId
+                || options == null
+                || !options.contains(option)
+                || scrimPopupWindow == null
+                || !scrimPopupWindow.isShowing()
+                || actionBar.isActionModeShowed()) return false;
+        MessageObject current = messagesDict[dialogId == mergeDialogId && mergeDialogId != 0 ? 1 : 0].get(messageId);
+        if (selectedObject.deleted || (current != selectedObject && (current != null || !messages.contains(selectedObject)))) {
+            closeMenu();
+            return false;
+        }
+        if (option == OPTION_SELECT_MESSAGE) return canSelectFromMenu(selectedObject);
+        if (option == OPTION_OPEN_PROFILE) return selectedObject.messageOwner.from_id != null;
+        if (option == OPTION_SPEED_PROMO) return !getUserConfig().isPremium() && !getMessagesController().premiumFeaturesBlocked();
+        if (option == OPTION_SUGGESTION_EDIT_MESSAGE || option == OPTION_SUGGESTION_EDIT_PRICE || option == OPTION_SUGGESTION_EDIT_TIME) {
+            return selectedObject.messageOwner.suggested_post != null;
+        }
+        MessageObject previousEditCaption = selectedObjectToEditCaption;
+        ArrayList<Integer> currentOptions = new ArrayList<>();
+        try {
+            fillMessageMenu(selectedObject, new ArrayList<>(), new ArrayList<>(), currentOptions);
+        } finally {
+            selectedObjectToEditCaption = previousEditCaption;
+        }
+        return currentOptions.contains(option)
+                && selectedObject != null
+                && selectedObject.getId() == messageId
+                && selectedObject.getDialogId() == dialogId
+                && scrimPopupWindow != null
+                && scrimPopupWindow.isShowing()
+                && !actionBar.isActionModeShowed();
     }
 
     private void processSelectedOption(int option) {
@@ -37205,7 +37335,7 @@ public class ChatActivity extends BaseFragment implements
             int color = Theme.getColor(Theme.key_chats_unreadCounter, themeDelegate);
             paint.setColor(color);
             canvas.drawRoundRect(left, top, right, top + dp(16), dp(8), dp(8), paint);
-            paint.setColor(androidx.core.graphics.ColorUtils.calculateLuminance(color) > .179 ? Color.BLACK : Color.WHITE);
+            paint.setColor(com.vgram.app.ui.Palette.counterText(androidx.core.graphics.ColorUtils.calculateLuminance(color)));
             canvas.drawText(label, (left + right) / 2, top + dp(8) - (paint.ascent() + paint.descent()) / 2, paint);
         }
 
@@ -42493,8 +42623,16 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void didLongPress(ChatMessageCell cell, float x, float y) {
-            createMenu(cell, false, false, x, y, false);
-            startMultiselect(chatListView.getChildAdapterPosition(cell));
+            int position = chatListView == null ? RecyclerView.NO_POSITION : chatListView.getChildAdapterPosition(cell);
+            if (position != RecyclerView.NO_POSITION) {
+                queuePendingMessageMenu(cell, position, x, y);
+                if (!cell.isMenuLongPressPending()) finishPendingMessageMenu(false);
+            }
+        }
+
+        @Override
+        public void didLongPressRelease(ChatMessageCell cell, boolean cancelled) {
+            if (pendingMessageMenuView == cell) finishPendingMessageMenu(cancelled);
         }
 
         @Override

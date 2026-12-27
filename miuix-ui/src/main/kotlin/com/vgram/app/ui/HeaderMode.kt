@@ -1,3 +1,6 @@
 package com.vgram.app.ui
 
-fun showHeader(main: Boolean, busy: Boolean): Boolean = main && !busy
+object HeaderMode {
+    @JvmStatic fun showCapsule(visible: Boolean, search: Float, selection: Float) =
+        visible && search == 0f && selection == 0f
+}

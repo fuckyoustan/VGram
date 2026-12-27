@@ -2536,8 +2536,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     right = rightDefault;
                 }
 
-                if (conversationHeader != null && conversationHeader.getParent() == this && conversationHeader.getVisibility() == VISIBLE
-                        && searchFactor == 0 && actionModeFactor == 0) {
+                if (conversationHeader != null && conversationHeader.getParent() == this
+                        && com.vgram.app.ui.HeaderMode.showCapsule(conversationHeader.getVisibility() == VISIBLE, searchFactor, actionModeFactor)) {
                     int expand = (conversationExtraHeight + 1) / 2;
                     glassDrawable.setBounds(conversationHeader.capsuleLeft(), t - expand, conversationHeader.capsuleRight(), b + expand);
                 } else {

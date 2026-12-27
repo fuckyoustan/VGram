@@ -46,14 +46,20 @@ public abstract class BaseCell extends ViewGroup {
                         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                     } catch (Exception ignore) {}
                     MotionEvent event = MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, 0, 0, 0);
-                    onTouchEvent(event);
-                    event.recycle();
+                    dispatchingLongPressCancel = true;
+                    try {
+                        onTouchEvent(event);
+                    } finally {
+                        dispatchingLongPressCancel = false;
+                        event.recycle();
+                    }
                 }
             }
         }
     }
 
     private boolean checkingForLongPress = false;
+    protected boolean dispatchingLongPressCancel;
     private CheckForLongPress pendingCheckForLongPress = null;
     private int pressCount = 0;
     private CheckForTap pendingCheckForTap = null;

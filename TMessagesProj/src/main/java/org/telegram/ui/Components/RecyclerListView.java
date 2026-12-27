@@ -121,6 +121,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private OnItemLongClickListener onItemLongClickListener;
     private OnItemLongClickListenerExtended onItemLongClickListenerExtended;
     private boolean longPressCalled;
+    private int longPressPointerId = -1;
     private OnScrollListener onScrollListener;
     private OnInterceptTouchListener onInterceptTouchListener;
     private View emptyView;
@@ -275,6 +276,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         }
 
         default void onLongClickRelease() {
+        }
+
+        default void onLongClickRelease(boolean cancelled) {
+            onLongClickRelease();
         }
     }
 
@@ -1253,10 +1258,14 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             int action = event.getActionMasked();
             boolean isScrollIdle = RecyclerListView.this.getScrollState() == RecyclerListView.SCROLL_STATE_IDLE;
 
-            if ((action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) && currentChildView == null && isScrollIdle) {
-                float ex = event.getX();
-                float ey = event.getY();
+            if (action == MotionEvent.ACTION_DOWN) {
+                longPressPointerId = event.getPointerId(event.getActionIndex());
                 longPressCalled = false;
+            }
+
+            if (action == MotionEvent.ACTION_DOWN && currentChildView == null && isScrollIdle) {
+                float ex = event.getX(event.getActionIndex());
+                float ey = event.getY(event.getActionIndex());
                 ItemAnimator animator = getItemAnimator();
                 if ((allowItemsInteractionDuringAnimation || animator == null || !animator.isRunning()) && allowSelectChildAtPosition(ex, ey)) {
                     View v = findChildViewUnder(ex, ey);
@@ -1304,7 +1313,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                 }
             }
 
-            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
+            if (action == MotionEvent.ACTION_DOWN) {
                 if (!interceptedByChild && currentChildView != null) {
                     float x = event.getX();
                     float y = event.getY();
@@ -1336,6 +1345,13 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     selectorRect.setEmpty();
                 }
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_CANCEL || !isScrollIdle) {
+                int releasedPointerId = action == MotionEvent.ACTION_POINTER_UP
+                        ? event.getPointerId(event.getActionIndex())
+                        : action == MotionEvent.ACTION_UP ? event.getPointerId(0) : -1;
+                boolean primaryReleased = action == MotionEvent.ACTION_CANCEL || releasedPointerId == longPressPointerId;
+                if (action == MotionEvent.ACTION_POINTER_UP && !primaryReleased && isScrollIdle) {
+                    return false;
+                }
                 if (currentChildView != null) {
                     if (selectChildRunnable != null) {
                         AndroidUtilities.cancelRunOnUIThread(selectChildRunnable);
@@ -1347,11 +1363,16 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     interceptedByChild = false;
                     removeSelection(pressedChild, event);
 
-                    if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_CANCEL) && onItemLongClickListenerExtended != null && longPressCalled) {
-                        onItemLongClickListenerExtended.onLongClickRelease();
+                    if ((primaryReleased || !isScrollIdle) && onItemLongClickListenerExtended != null && longPressCalled) {
+                        if (action == MotionEvent.ACTION_CANCEL || !isScrollIdle) {
+                            onItemLongClickListenerExtended.onLongClickRelease(true);
+                        } else {
+                            onItemLongClickListenerExtended.onLongClickRelease(false);
+                        }
                         longPressCalled = false;
                     }
                 }
+                if (primaryReleased) longPressPointerId = -1;
             }
             return false;
         }

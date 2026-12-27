@@ -615,6 +615,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         default void didLongPress(ChatMessageCell cell, float x, float y) {
         }
 
+        default void didLongPressRelease(ChatMessageCell cell, boolean cancelled) {
+        }
+
         default void didPressReplyMessage(ChatMessageCell cell, int id, float x, float y, boolean longpress) {
         }
 
@@ -4369,7 +4372,27 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) lastTouchDownTime = event.getDownTime();
+        int touchAction = event.getActionMasked();
+        if (touchAction == MotionEvent.ACTION_DOWN) {
+            if (menuLongPressPending && delegate != null) delegate.didLongPressRelease(this, true);
+            menuLongPressPending = false;
+            menuLongPressPointerId = event.getPointerId(event.getActionIndex());
+            lastTouchDownTime = event.getDownTime();
+        }
+        if (menuLongPressPending && !dispatchingLongPressCancel) {
+            int releasedPointerId = touchAction == MotionEvent.ACTION_POINTER_UP
+                    ? event.getPointerId(event.getActionIndex())
+                    : touchAction == MotionEvent.ACTION_UP ? event.getPointerId(0) : -1;
+            boolean cancelled = touchAction == MotionEvent.ACTION_CANCEL;
+            boolean primaryReleased = touchAction == MotionEvent.ACTION_UP || touchAction == MotionEvent.ACTION_POINTER_UP
+                    ? releasedPointerId == menuLongPressPointerId : cancelled;
+            if (primaryReleased) {
+                menuLongPressPending = false;
+                menuLongPressPointerId = -1;
+                if (delegate != null) delegate.didLongPressRelease(this, cancelled);
+            }
+            return true;
+        }
         if (currentMessageObject == null || delegate != null && !delegate.canPerformActions() || animationRunning) {
             if (currentMessageObject != null && currentMessageObject.richLayout != null
                     && (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL)) {
@@ -10683,6 +10706,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     boolean hadLongPress = false;
+    private boolean menuLongPressPending;
+    private int menuLongPressPointerId = -1;
+
+    public boolean isMenuLongPressPending() {
+        return menuLongPressPending;
+    }
 
     static boolean spanSupportsLongPress(CharacterStyle span) {
         return span instanceof URLSpanMono || span instanceof URLSpan;
@@ -10963,6 +10992,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
 
             if (!handled) {
+                menuLongPressPending = true;
                 delegate.didLongPress(this, lastTouchX, lastTouchY);
             }
         }

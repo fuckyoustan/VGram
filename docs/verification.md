@@ -1,5 +1,19 @@
 # Pemeriksaan VGram
 
+## Tampilan iOS
+
+Tes Kotlin memeriksa perhitungan tata letak, tema, nilai kaca, kontras lencana dan pilihan aksi. Tes Python memeriksa jalur integrasi di kode sumber. Keduanya tidak menjalankan gestur di Android.
+
+Daftar berikut menunggu pengujian perangkat. Catat model perangkat, versi Android, tema, ukuran layar, skala teks dan hasil tiap kasus.
+
+- [ ] Bandingkan instalasi baru dengan pembaruan dari Beta #22 (74439). Periksa akun, wallpaper, aksen khusus dan tab awal. Ulangi pembaruan setelah kegagalan salin wallpaper dan benturan ID aksen.
+- [ ] Ganti akun dan folder. Kembali dari tab lain, lalu ketuk ulang Chat. Periksa folder pertama, posisi gulir, lencana dan Stories.
+- [ ] Uji 320 dp, tablet dan lanskap dengan teks 200%, RTL, TalkBack, keyboard fisik dan pengurangan gerak. Periksa target 48 dp, fokus, inset dan keyboard layar.
+- [ ] Ukur kontras di tema terang dan gelap dengan wallpaper kontras tinggi, termasuk saat kaca pada nilai minimum. Targetkan 4,5:1 untuk teks dan 3:1 untuk kontrol. Uji reset dan perangkat tanpa shader.
+- [ ] Keluar dari pencarian Secret Chat saat nama berubah. Coba avatar, timer, menu, panggilan dan kembali. Periksa kondisi kosong, memuat, gagal, luring dan izin ditolak.
+- [ ] Coba lampiran, emoji, menu bot, draf panjang, jadwal, balas, sunting, mode lambat dan rekaman terkunci. Mulai respons bot saat menahan Kirim, lalu lepas dan coba Stop. Pembatalan tidak boleh mengirim apa pun.
+- [ ] Buka kartu pesan, coba reaksi, pilih beberapa pesan dan batalkan penghapusan. Geser, gulir, putar layar, angkat jari kedua, batalkan di luar dan periksa fokus. Hapus pesan atau cabut izin saat menggeser. Periksa bahwa aksi lama tidak berjalan.
+
 ## Pembaruan VGram Beta
 
 [Verifikasi penandatanganan](https://github.com/fuckyoustan/VGram/actions/runs/51881788469) lulus pada `f682d30cc`. Dengan data sintetis, `test_beta.py` memeriksa kenaikan `versionCode` dari 74329 ke 74339, percobaan ulang, batas Android, konfigurasi yang hilang, penghapusan keystore saat build gagal, paket yang salah, serta sertifikat yang hilang, berbeda atau ganda.
@@ -8,7 +22,7 @@ Pada setiap pengiriman Beta, lihat langkah **Verifikasi APK, paket, label, ABI d
 
 **Uji perangkat yang masih diperlukan:** gunakan dua APK berurutan yang memakai kunci tetap. Pada APK pertama, masuk dan pilih navigasi Mengambang. Buka APK kedua dari Telegram, pilih **Perbarui**, lalu periksa akun aktif, pengaturan, pesan dan notifikasi. Beta lama dari run #3 dan #10 memakai konfigurasi debug sementara. Jika Android melaporkan konflik tanda tangan, pastikan akses login dan amankan data lokal sebelum mempertimbangkan penghapusan aplikasi. Secret Chat terikat ke perangkat dan sesi.
 
-## Beranda Chat Miuix
+## Riwayat sebelum perombakan iOS: beranda Chat Miuix
 
 Di GitHub Actions, `HomeLayoutTest` menguji preferensi kosong atau rusak, lebar 320 dan 600 dp, inset 0 dan 24 dp, tab opsional, batas kelompok dan progres gulir. `PaletteTest` menghitung kontras teks pada tema Miuix siang dan malam. `test_home.py` memeriksa label bawaan dan Indonesia, ukuran sasaran sentuh, ruang label dan pemakaian margin judul saat kode Java memulihkan posisi gulir. Pemeriksaan sumber dan dimensi ini belum membuktikan tampilan pada perangkat.
 

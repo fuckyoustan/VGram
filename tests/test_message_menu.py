@@ -22,7 +22,9 @@ class MessageMenu(TestCase):
         self.assertIn('pendingMessageMenu', listener)
         self.assertIn('finishPendingMessageMenu(cancelled)', release)
         self.assertIn('if (cancelled)', finish)
-        self.assertIn('createMenu(', finish)
+        self.assertIn('createMenu(view, true,', finish)
+        self.assertNotIn('startMultiselect(', finish)
+        self.assertIn('options.add(OPTION_SELECT_MESSAGE)', chat)
 
     def test_menu_action_revalidates_message_and_permission_before_native_dispatch(self):
         chat = Path('TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java').read_text(encoding='utf8')
@@ -48,7 +50,9 @@ class MessageMenu(TestCase):
         cell = Path('TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java').read_text(encoding='utf8')
         chat = Path('TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java').read_text(encoding='utf8')
         self.assertIn('didLongPressRelease(ChatMessageCell cell, boolean cancelled)', cell)
-        self.assertIn('delegate.didLongPressRelease(this, event.getActionMasked() == MotionEvent.ACTION_CANCEL)', cell)
+        self.assertIn('boolean cancelled = touchAction == MotionEvent.ACTION_CANCEL', cell)
+        self.assertIn('menuLongPressPending && !dispatchingLongPressCancel', cell)
+        self.assertIn('delegate.didLongPressRelease(this, cancelled)', cell)
         delegate = chat.split('public void didLongPress(ChatMessageCell cell, float x, float y)', 1)[1].split('public boolean canPerformActions()', 1)[0]
         self.assertIn('didLongPressRelease(ChatMessageCell cell, boolean cancelled)', delegate)
         self.assertIn('queuePendingMessageMenu(cell, position, x, y)', delegate)
