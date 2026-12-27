@@ -28,3 +28,12 @@ class MessageMenu(TestCase):
         self.assertIn('menuMessageId', chat)
         self.assertIn('menuDialogId', chat)
         self.assertIn('options.contains(option)', chat)
+
+    def test_secondary_pointer_does_not_cancel_primary_message_press(self):
+        recycler = Path('TMessagesProj/src/main/java/org/telegram/ui/Components/RecyclerListView.java').read_text(encoding='utf8')
+        touch = recycler.split('public boolean onInterceptTouchEvent(RecyclerView view, MotionEvent event)', 1)[1]
+        touch = touch.split('public void onTouchEvent(RecyclerView view, MotionEvent event)', 1)[0]
+        for token in ('longPressPointerId', 'getActionIndex()', 'getPointerId(', 'ACTION_POINTER_UP'):
+            self.assertIn(token, touch, token)
+        self.assertIn('onLongClickRelease(false)', touch)
+        self.assertIn('onLongClickRelease(true)', touch)
