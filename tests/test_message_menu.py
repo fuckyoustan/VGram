@@ -41,3 +41,12 @@ class MessageMenu(TestCase):
             self.assertIn(token, touch, token)
         self.assertIn('onLongClickRelease(false)', touch)
         self.assertIn('onLongClickRelease(true)', touch)
+
+    def test_message_cell_dispatches_long_press_menu_on_release(self):
+        cell = Path('TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java').read_text(encoding='utf8')
+        chat = Path('TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java').read_text(encoding='utf8')
+        self.assertIn('didLongPressRelease(ChatMessageCell cell, boolean cancelled)', cell)
+        self.assertIn('delegate.didLongPressRelease(this, event.getActionMasked() == MotionEvent.ACTION_CANCEL)', cell)
+        delegate = chat.split('public void didLongPress(ChatMessageCell cell, float x, float y)', 1)[1].split('public boolean canPerformActions()', 1)[0]
+        self.assertIn('didLongPressRelease(ChatMessageCell cell, boolean cancelled)', delegate)
+        self.assertIn('pendingMessageMenu', delegate)
