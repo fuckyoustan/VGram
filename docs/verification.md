@@ -6,6 +6,8 @@ Tes Kotlin memeriksa perhitungan tata letak, tema, nilai kaca, kontras lencana d
 
 Daftar berikut menunggu pengujian perangkat. Catat model perangkat, versi Android, tema, ukuran layar, skala teks dan hasil tiap kasus.
 
+Pemeriksaan otomatis terbaru: run [52070657691](https://github.com/fuckyoustan/VGram/actions/runs/52070657691) meluluskan 45 tes Python, JVM, Rust/JNI, helper Kotlin, perakitan helper dan kompilasi Java Telegram. Tes `test_tabs_are_interactive_at_visible_endpoint` memeriksa bahwa tab tetap interaktif saat animasi mencapai faktor 1. Run tidak mendistribusikan APK; hasil perangkat di bawah tetap belum tersedia.
+
 - [ ] Bandingkan instalasi baru dengan pembaruan dari Beta #22 (74439). Periksa akun, wallpaper, aksen khusus dan tab awal. Ulangi pembaruan setelah kegagalan salin wallpaper dan benturan ID aksen.
 - [ ] Ganti akun dan folder. Kembali dari tab lain, lalu ketuk ulang Chat. Periksa folder pertama, posisi gulir, lencana dan Stories.
 - [ ] Uji 320 dp, tablet dan lanskap dengan teks 200%, RTL, TalkBack, keyboard fisik dan pengurangan gerak. Periksa target 48 dp, fokus, inset dan keyboard layar.

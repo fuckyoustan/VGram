@@ -21,6 +21,8 @@ Nama modul internal `:miuix-ui` tetap dipakai untuk helper Kotlin dan pengujian.
 
 ## Bukti Actions
 
-Run [52066162261](https://github.com/fuckyoustan/VGram/actions/runs/52066162261) pada commit `9a174af5e7dda6c7e6e0a4eb568b1ac51fd2324e` meluluskan 44 tes Python, tes JVM, Rust dan JNI, tes unit helper Kotlin, perakitan modul helper serta kompilasi Java Telegram. Pemeriksaan urutan JNI juga lulus. Workflow distribusi dilewati dan tidak ada APK atau artefak publik dari run ini.
+Run [52066162261](https://github.com/fuckyoustan/VGram/actions/runs/52066162261) pada commit `9a174af5e7dda6c7e6e0a4eb568b1ac51fd2324e` meluluskan 44 tes Python, tes JVM, Rust dan JNI, tes unit helper Kotlin, perakitan modul helper serta kompilasi Java Telegram. Pemeriksaan urutan JNI juga lulus.
+
+Setelah review menemukan tab dinonaktifkan tepat saat mencapai faktor tampak 1, tes regresi gagal terlebih dahulu pada run [52070484018](https://github.com/fuckyoustan/VGram/actions/runs/52070484018). Perbaikan `factor >= 1f` lulus pada run [52070657691](https://github.com/fuckyoustan/VGram/actions/runs/52070657691): 45 tes Python, JVM, Rust/JNI, helper Kotlin, perakitan helper dan kompilasi Java Telegram. Pemeriksaan urutan JNI juga lulus. Run verifikasi melewati distribusi dan tidak membuat APK.
 
 Pemeriksaan perangkat pada `docs/verification.md` tetap diperlukan untuk TalkBack, RTL, teks 200%, gestur, performa, instalasi baru dan pembaruan dari Beta #22.
