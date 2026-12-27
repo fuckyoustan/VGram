@@ -28,6 +28,10 @@ class MessageMenu(TestCase):
         self.assertIn('menuMessageId', chat)
         self.assertIn('menuDialogId', chat)
         self.assertIn('options.contains(option)', chat)
+        validator = chat.split('private boolean selectMessageFromMenu(', 1)[1].split('private void processSelectedOption(', 1)[0]
+        self.assertIn('fillMessageMenu(selectedObject', validator)
+        self.assertIn('currentOptions.contains(option)', validator)
+        self.assertGreaterEqual(chat.count('selectMessageFromMenu(menuMessageId, menuDialogId, OPTION_TRANSLATE, options)'), 2)
 
     def test_secondary_pointer_does_not_cancel_primary_message_press(self):
         recycler = Path('TMessagesProj/src/main/java/org/telegram/ui/Components/RecyclerListView.java').read_text(encoding='utf8')
